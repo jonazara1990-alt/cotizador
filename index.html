@@ -342,6 +342,7 @@
       <div class="price-banner">
         <div>
           <span>Distancia estimada: <b id="distLabel">0.0 km</b></span><br>
+          <span>Tiempo estimado de entrega: <b id="etaLabel">-- min</b></span><br>
           <span>Tarifa de envío</span>
         </div>
         <strong id="priceLabel">$0 MXN</strong>
@@ -846,6 +847,7 @@
     function clearQuote() {
       currentQuote=null;
       document.getElementById('distLabel').textContent='0.0 km';
+      document.getElementById('etaLabel').textContent='-- min';
       document.getElementById('priceLabel').textContent='$0 MXN';
       const breakdown=document.getElementById('priceBreakdown');
       breakdown.textContent='';
@@ -865,20 +867,32 @@
         if(data.code!=='Ok'||!data.routes?.length) throw new Error('No route returned');
         const r=data.routes[0];
         if(!Number.isFinite(r.distance)||r.distance<=0||!r.geometry?.coordinates?.length) throw new Error("Respuesta de ruta inválida");
-        return {km:r.distance/1000,geometry:r.geometry.coordinates.map(c=>[c[1],c[0]])};
+        const durationSec=Number.isFinite(r.duration)&&r.duration>0?r.duration:null;
+        return {km:r.distance/1000,durationSec,geometry:r.geometry.coordinates.map(c=>[c[1],c[0]])};
       } finally { clearTimeout(timeoutId); }
     }
 
-    function renderQuote(km,mode) {
+    function estimateDeliveryMinutes(km,mode,durationSec=null) {
+      const pickupBufferMin=mode==='road'?7:8;
+      const travelMin=Number.isFinite(durationSec)&&durationSec>0
+        ? (durationSec/60)*1.15
+        : (km/24)*60;
+      return Math.max(10,Math.round(pickupBufferMin+travelMin));
+    }
+
+    function renderQuote(km,mode,durationSec=null) {
       const subtotal=businessSettings.base+km*businessSettings.perKm;
       const finalPrice=Math.max(businessSettings.minimum,Math.ceil(subtotal));
-      currentQuote={km:Number(km.toFixed(2)),finalPrice,mode};
+      const etaMin=estimateDeliveryMinutes(km,mode,durationSec);
+      currentQuote={km:Number(km.toFixed(2)),finalPrice,mode,etaMin};
       document.getElementById('distLabel').textContent=`${currentQuote.km.toFixed(2)} km${mode==='approx'?' (aprox.)':''}`;
+      document.getElementById('etaLabel').textContent=`~${etaMin} min${mode==='approx'?' (aprox.)':''}`;
       document.getElementById('priceLabel').textContent=`$${finalPrice} MXN`;
       const breakdown=document.getElementById('priceBreakdown');
       breakdown.innerHTML=
         `<div class="line"><span>Tarifa base</span><b>$${businessSettings.base.toFixed(2)}</b></div>`+
         `<div class="line"><span>${mode==='road'?'Ruta vial':'Distancia aproximada'} (${currentQuote.km.toFixed(2)} km × $${businessSettings.perKm})</span><b>$${(km*businessSettings.perKm).toFixed(2)}</b></div>`+
+        `<div class="line"><span>Tiempo estimado</span><b>~${etaMin} min (incluye recolección)</b></div>`+
         `<div class="line"><span>Subtotal</span><b>$${subtotal.toFixed(2)}</b></div>`+
         `<div class="line"><span>Mínimo aplicado</span><b>${subtotal<businessSettings.minimum?'Sí':'No'}</b></div>`+
         `<div class="line"><span>Total</span><b>$${finalPrice.toFixed(2)} MXN</b></div>`;
@@ -902,7 +916,7 @@
         if(requestId!==routeRequestId) return;
         if(routeLine) map.removeLayer(routeLine);
         routeLine=L.polyline(route.geometry,{color:'#16a34a',weight:5}).addTo(map);
-        renderQuote(route.km,'road');
+        renderQuote(route.km,'road',route.durationSec);
         showAlert('Ruta vial calculada. Revisa los datos y confirma las casillas antes de solicitar.','ok');
       } catch(err) {
         if(requestId!==routeRequestId) return;
@@ -981,6 +995,7 @@
         `${confirmWaLine}
 `+
         `📏 *${distanceDescription}:* ${currentQuote.km.toFixed(2)} km
+`+`⏱️ *Tiempo estimado:* ~${currentQuote.etaMin} min
 
 `+
         `📍 *Recoger en:* ${pickupRef}
