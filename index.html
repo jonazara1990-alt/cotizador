@@ -954,8 +954,11 @@
       const serviceIcon=serviceType==='Comida'?'🍽️':'📦';
       const paymentIcon=paymentMethod==='Efectivo'?'💵':'💳';
       const phonesWaLines=isParcel
-        ? `📞 *Tel. remitente:* ${senderPhone}\n📞 *Tel. destinatario:* ${recipientPhone}\n`
-        : `📞 *Tel. destinatario:* ${recipientPhone}\n`;
+        ? `📞 *Tel. remitente:* ${senderPhone}
+📞 *Tel. destinatario:* ${recipientPhone}
+`
+        : `📞 *Tel. destinatario:* ${recipientPhone}
+`;
       const confirmWaLine=serviceType==='Comida'
         ? '🏪 *Pedido en comercio:* Confirmado (apartado/pagado, solo recolectar y entregar)'
         : '📦 *Paquetería:* Confirmada (lista para recolectar, sin artículos prohibidos/peligrosos)';
@@ -963,18 +966,33 @@
         ? `${paymentIcon} *Pago del envío:* Efectivo${cashChange?` (Paga con: ${cashChange})`:''}`
         : `${paymentIcon} *Pago del envío:* Tarjeta / Transferencia (Confirmado: envía comprobante previo antes de iniciar el envío)`;
       const msg=
-        `🛵 *NUEVO PEDIDO DE ENVÍO*\n\n`+
-        `👤 *Cliente:* ${name}\n`+
+        `🛵 *NUEVO PEDIDO DE ENVÍO*
+
+`+
+        `👤 *Cliente:* ${name}
+`+
         phonesWaLines+
-        `${serviceIcon} *Tipo de pedido:* ${serviceType}\n`+
-        `💰 *Tarifa cotizada:* $${currentQuote.finalPrice} MXN\n`+
-        `${paymentLine}\n`+
-        `${confirmWaLine}\n`+
-        `📏 *${distanceDescription}:* ${currentQuote.km.toFixed(2)} km\n\n`+
-        `📍 *Recoger en:* ${pickupRef}\n`+
-        `🗺️ Ubicación: ${pickupMap}\n\n`+
-        `🏁 *Entregar en:* ${dropoffRef}\n`+
-        `🗺️ Ubicación: ${dropoffMap}\n\n`+
+        `${serviceIcon} *Tipo de pedido:* ${serviceType}
+`+
+        `💰 *Tarifa cotizada:* $${currentQuote.finalPrice} MXN
+`+
+        `${paymentLine}
+`+
+        `${confirmWaLine}
+`+
+        `📏 *${distanceDescription}:* ${currentQuote.km.toFixed(2)} km
+
+`+
+        `📍 *Recoger en:* ${pickupRef}
+`+
+        `🗺️ Ubicación: ${pickupMap}
+
+`+
+        `🏁 *Entregar en:* ${dropoffRef}
+`+
+        `🗺️ Ubicación: ${dropoffMap}
+
+`+
         `📝 *Detalle:* ${notes||'Sin notas adicionales'}`;
       const order={id:`${businessId}-${Date.now()}`,createdAt:new Date().toISOString(),businessId,client:name,senderPhone,recipientPhone,serviceType,paymentMethod,cashChange,pickup:pickupRef,dropoff:dropoffRef,notes,km:currentQuote.km,quote:currentQuote.finalPrice,mode:currentQuote.mode,storeReadyConfirmed:true,transferConfirmed:isTransfer,pickupPoint:{...pickupPoint},dropoffPoint:{...dropoffPoint},status:"Pendiente"};
       orders.unshift(order);saveOrders();renderOrders();
@@ -1094,9 +1112,3 @@
   </script>
 </body>
 </html>
-```[cite: 2]
-
-### Fallo más grande, argumento en contra y una mejor forma de hacerlo
-* **Fallo más grande:** en interiores, edificios o zonas con mala señal GPS en teléfono o laptop, `getCurrentPosition` puede dar un error de decenas o cientos de metros (o marcar otra calle cercana) y mandar una ubicación inexacta si el usuario no revisa el pin.
-* **Argumento en contra de poner este botón:** suma una acción más que depende de permisos del navegador y contexto seguro (`https`/`localhost`), lo cual puede fallar o confundir a clientes que simplemente escriben su calle y colonia.
-* **Una forma mejor de hacerlo:** usa el botón de GPS como atajo rápido para acercar el pin a tu zona actual, pero mantén siempre visible el campo de dirección y la indicación de confirmar el pin exacto antes de enviar por WhatsApp[cite: 2, 3].
