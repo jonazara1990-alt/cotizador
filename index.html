@@ -208,27 +208,6 @@
       cursor:pointer;
     }
     .saved-origin-box button:hover { background:#e0f2fe; }
-    .quick-status-row {
-      display:grid;
-      grid-template-columns:repeat(3,1fr);
-      gap:6px;
-      margin-top:8px;
-    }
-    .quick-status-btn {
-      padding:7px 6px;
-      border-radius:8px;
-      border:1.5px solid rgba(255,255,255,.32);
-      background:rgba(15,23,42,.35);
-      color:#f8fafc;
-      font-size:.76rem;
-      font-weight:700;
-      cursor:pointer;
-    }
-    .quick-status-btn.active {
-      background:#ffffff;
-      color:#0f172a;
-      border-color:#ffffff;
-    }
     .store-confirm-box {
       background:#fefce8;
       border:1.5px solid #fde047;
@@ -502,13 +481,6 @@
       banner.className = 'availability-banner';
       banner.textContent = '';
 
-      const qAvail = document.getElementById('qStatusAvailable');
-      const qBusy = document.getElementById('qStatusBusy');
-      const qOff = document.getElementById('qStatusOffline');
-      if (qAvail) qAvail.className = status === 'available' ? 'quick-status-btn active' : 'quick-status-btn';
-      if (qBusy) qBusy.className = status === 'busy' ? 'quick-status-btn active' : 'quick-status-btn';
-      if (qOff) qOff.className = status === 'offline' ? 'quick-status-btn active' : 'quick-status-btn';
-
       if (status === 'busy') {
         badge.classList.add('busy');
         badge.textContent = '🟡 Repartidor ocupado (en entrega)';
@@ -537,13 +509,6 @@
         sendBtn.textContent = 'Solicitar Envío por WhatsApp';
       }
       updateSendButtonState();
-    }
-
-    function quickSetAvailability(status) {
-      if (!['available', 'busy', 'offline'].includes(status)) return;
-      const sel = document.getElementById('courierStatusSelect');
-      if (sel) sel.value = status;
-      saveCourierAvailability(true);
     }
 
     function loadCourierAvailability() {
