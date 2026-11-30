@@ -700,10 +700,12 @@
       }
       try {
         const p = JSON.parse(raw);
-        if (p && p.pickupPoint && Number.isFinite(p.pickupPoint.lat) && Number.isFinite(p.pickupPoint.lng)) {
-          if (p.name && !document.getElementById('clientName').value) {
-            document.getElementById('clientName').value = p.name;
-          }
+        const hasValidPoint = p && p.pickupPoint && Number.isFinite(p.pickupPoint.lat) && Number.isFinite(p.pickupPoint.lng);
+        const savedName = (p && typeof p.name === 'string') ? p.name.trim() : '';
+        if (savedName) {
+          document.getElementById('clientName').value = savedName;
+        }
+        if (hasValidPoint) {
           if (p.pickupRef) {
             document.getElementById('pickupRef').value = p.pickupRef;
           }
@@ -712,6 +714,7 @@
         }
       } catch (e) {}
       updateSavedOriginBanner();
+      updateSendButtonState();
     }
 
     function editBusinessOrigin() {
