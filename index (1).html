@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Envíos Tampico y Madero - Cotizador y Pedidos</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.css" />
+  <style>
+    :root { --primary:#0284c7; --success:#16a34a; --danger:#dc2626; --bg:#f8fafc; --card:#fff; --text:#0f172a; }
+    * { box-sizing:border-box; font-family:system-ui,-apple-system,sans-serif; }
+    body { margin:0; background:var(--bg); color:var(--text); padding:12px; }
+    .container { max-width:540px; margin:0 auto; }
+
+    header.hero-header {
+      background:linear-gradient(135deg,#0f172a 0%,#0369a1 100%);
+      color:#ffffff;
+      padding:16px;
+      border-radius:14px;
+      margin-bottom:12px;
+      box-shadow:0 4px 12px rgba(15,23,42,.14);
+      text-align:left;
+    }
+    .hero-top-row {
+      display:flex;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:space-between;
+      gap:6px;
+      margin-bottom:6px;
+    }
+    .hero-badge {
+      display:inline-block;
+      background:rgba(255,255,255,.16);
+      color:#e0f2fe;
+      font-size:.74rem;
+      font-weight:700;
+      padding:3px 9px;
+      border-radius:999px;
+    }
+    .availability-pill {
+      display:inline-flex;
+      align-items:center;
+      gap:5px;
+      font-size:.75rem;
+      font-weight:800;
+      padding:4px 10px;
+      border-radius:999px;
+      background:#dcfce7;
+      color:#166534;
+    }
+    .availability-pill.busy {
+      background:#fef3c7;
+      color:#92400e;
+    }
+    .availability-pill.offline {
+      background:#fee2e2;
+      color:#991b1b;
+    }
+    header.hero-header h1 { font-size:1.28rem; margin:0 0 6px; line-height:1.25; }
+    header.hero-header p { margin:0; font-size:.86rem; color:#e2e8f0; line-height:1.38; }
+
+    .availability-banner {
+      display:none;
+      padding:10px 12px;
+      border-radius:10px;
+      font-size:.85rem;
+      font-weight:600;
+      margin-bottom:12px;
+      line-height:1.38;
+    }
+    .availability-banner.busy {
+      display:block;
+      background:#fef3c7;
+      color:#92400e;
+      border:1px solid #fcd34d;
+    }
+    .availability-banner.offline {
+      display:block;
+      background:#fee2e2;
+      color:#991b1b;
+      border:1px solid #fca5a5;
+    }
+
+    .section-card {
+      background:var(--card);
+      padding:14px;
+      border-radius:12px;
+      box-shadow:0 2px 6px rgba(0,0,0,.08);
+      margin-bottom:14px;
+      border:1px solid #e2e8f0;
+    }
+    .section-kicker {
+      display:inline-block;
+      font-size:.72rem;
+      font-weight:800;
+      text-transform:uppercase;
+      letter-spacing:.04em;
+      color:#0369a1;
+      background:#e0f2fe;
+      padding:2px 8px;
+      border-radius:6px;
+      margin-bottom:6px;
+    }
+    .section-heading {
+      margin:0 0 10px;
+      font-size:1.05rem;
+      color:var(--text);
+    }
+
+    #map { height:310px; width:100%; border-radius:12px; border:2px solid #cbd5e1; margin-bottom:10px; background:#e2e8f0; position:relative; z-index:1; }
+    .mode-btns, .choice-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
+    .mode-btn, .choice-btn {
+      padding:10px;
+      border:2px solid #cbd5e1;
+      border-radius:8px;
+      background:#f1f5f9;
+      font-weight:700;
+      cursor:pointer;
+      font-size:.85rem;
+      color:#334155;
+      transition:all .15s ease;
+    }
+    .gps-btn {
+      width:100%;
+      padding:10px 12px;
+      border:2px solid #cbd5e1;
+      border-radius:8px;
+      background:#f8fafc;
+      font-weight:700;
+      cursor:pointer;
+      font-size:.85rem;
+      color:#0f172a;
+      margin-bottom:10px;
+      transition:all .15s ease;
+    }
+    .gps-btn:hover:not(:disabled) {
+      border-color:var(--primary);
+      background:#e0f2fe;
+      color:#0369a1;
+    }
+    .gps-btn:disabled {
+      opacity:.65;
+      cursor:wait;
+    }
+    .mode-btn.active-pickup, .choice-btn.active-service, .choice-btn.active-payment {
+      border-color:var(--primary);
+      background:#e0f2fe;
+      color:#0369a1;
+    }
+    .mode-btn.active-dropoff {
+      border-color:var(--success);
+      background:#dcfce7;
+      color:#15803d;
+    }
+    .field-label {
+      display:block;
+      font-size:.8rem;
+      font-weight:700;
+      color:#334155;
+      margin:0 0 6px;
+    }
+    .payment-subnote {
+      font-size:.82rem;
+      color:#334155;
+      margin:2px 0 12px;
+      line-height:1.38;
+    }
+
+    .coords-box { font-size:.82rem; color:#334155; background:#f8fafc; padding:8px 10px; border-radius:8px; margin-bottom:10px; border:1px solid #e2e8f0; overflow-wrap:anywhere; }
+    .alert { padding:10px; border-radius:8px; font-size:.88rem; font-weight:600; margin-bottom:10px; display:none; }
+    .alert.error,.alert.warning,.alert.ok { display:block; }
+    .alert.error { background:#fee2e2; color:var(--danger); }
+    .alert.warning { background:#fef3c7; color:#92400e; }
+    .alert.ok { background:#dcfce7; color:#166534; }
+    .price-banner { display:flex; justify-content:space-between; align-items:center; gap:10px; background:#0f172a; color:white; padding:12px 16px; border-radius:10px; margin-bottom:12px; }
+    .price-banner span { font-size:.85rem; color:#cbd5e1; }
+    .price-banner strong { font-size:1.4rem; color:#38bdf8; white-space:nowrap; }
+    .price-breakdown { display:none; background:#f1f5f9; padding:10px; border-radius:8px; margin-bottom:10px; font-size:.85rem; }
+    .price-breakdown.show { display:block; }
+    .price-breakdown .line { display:flex; justify-content:space-between; gap:12px; margin:4px 0; }
+    input,textarea,select.admin-select { width:100%; padding:10px; margin-bottom:10px; border:1px solid #cbd5e1; border-radius:8px; font-size:.92rem; background:#fff; }
+    input:focus,textarea:focus,select.admin-select:focus { outline:2px solid #bae6fd; border-color:var(--primary); }
+    .phone-fields-box { background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px 2px; margin-bottom:10px; }
+
+    .saved-origin-box {
+      display:flex;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:space-between;
+      gap:8px;
+      background:#f0f9ff;
+      border:1.5px solid #bae6fd;
+      border-radius:10px;
+      padding:9px 11px;
+      margin-bottom:10px;
+      font-size:.82rem;
+      color:#0c4a6e;
+    }
+    .saved-origin-box button {
+      border:1px solid #0284c7;
+      background:#ffffff;
+      color:#0369a1;
+      font-weight:700;
+      font-size:.78rem;
+      padding:5px 9px;
+      border-radius:7px;
+      cursor:pointer;
+    }
+    .saved-origin-box button:hover { background:#e0f2fe; }
+    .quick-status-row {
+      display:grid;
+      grid-template-columns:repeat(3,1fr);
+      gap:6px;
+      margin-top:8px;
+    }
+    .quick-status-btn {
+      padding:7px 6px;
+      border-radius:8px;
+      border:1.5px solid rgba(255,255,255,.32);
+      background:rgba(15,23,42,.35);
+      color:#f8fafc;
+      font-size:.76rem;
+      font-weight:700;
+      cursor:pointer;
+    }
+    .quick-status-btn.active {
+      background:#ffffff;
+      color:#0f172a;
+      border-color:#ffffff;
+    }
+    .store-confirm-box {
+      background:#fefce8;
+      border:1.5px solid #fde047;
+      border-radius:10px;
+      padding:12px;
+      margin-bottom:12px;
+    }
+    .store-confirm-row {
+      display:flex;
+      align-items:flex-start;
+      gap:10px;
+      cursor:pointer;
+      font-size:.88rem;
+      line-height:1.4;
+      color:#0f172a;
+    }
+    .store-confirm-row input[type="checkbox"] {
+      width:19px;
+      height:19px;
+      min-width:19px;
+      margin:2px 0 0;
+      cursor:pointer;
+      accent-color:var(--primary);
+    }
+
+    .address-policy-box {
+      background:#f1f5f9;
+      border-left:4px solid #0284c7;
+      border-radius:8px;
+      padding:11px 12px;
+      margin-bottom:14px;
+      font-size:.82rem;
+      line-height:1.42;
+      color:#1e293b;
+    }
+
+    .btn-order,.btn-reset { width:100%; padding:13px; border:none; border-radius:8px; font-weight:bold; cursor:pointer; }
+    .btn-order { background:#2563eb; color:white; font-size:1rem; transition:background .15s ease; }
+    .btn-order:disabled { background:#93a3c7; color:#f8fafc; cursor:not-allowed; }
+    .btn-reset { padding:9px; margin-top:8px; background:transparent; color:#475569; font-size:.85rem; }
+    .hint { font-size:.78rem; color:#64748b; margin:-2px 0 10px; }
+
+    .settings-card,.orders-card { border:1px solid #dbeafe; }
+    .admin-entry { margin: 10px 0 14px; background:#e2e8f0; color:#334155; }
+    .admin-panel { border:2px solid #94a3b8; border-radius:12px; padding:8px; background:#f1f5f9; margin-top:12px; }
+    .section-title { margin:0 0 10px; font-size:1.05rem; }
+    .two-col { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .secondary-btn,.danger-btn { width:100%; padding:10px; border:0; border-radius:8px; font-weight:700; cursor:pointer; margin:4px 0; }
+    .secondary-btn { background:#dbeafe; color:#1e40af; }
+    .danger-btn { background:#fee2e2; color:#991b1b; }
+    .order-item { border:1px solid #e2e8f0; border-radius:9px; padding:10px; margin:8px 0; }
+    .order-item h3 { margin:0 0 5px; font-size:.95rem; overflow-wrap:anywhere; }
+    .order-item p { margin:4px 0; font-size:.82rem; overflow-wrap:anywhere; }
+    .order-item select { width:100%; padding:9px; border-radius:7px; border:1px solid #cbd5e1; margin:6px 0; }
+    .status-pill { display:inline-block; border-radius:999px; background:#e0f2fe; color:#075985; padding:3px 8px; font-size:.75rem; font-weight:700; }
+    .modal-backdrop { display:none; position:fixed; inset:0; background:rgba(15,23,42,.6); z-index:10000; align-items:center; justify-content:center; padding:16px; }
+    .modal-backdrop.open { display:flex; }
+    .modal { background:white; color:#0f172a; max-width:420px; width:100%; border-radius:14px; padding:18px; box-shadow:0 12px 40px rgba(0,0,0,.3); }
+    .modal h2 { margin:0 0 8px; font-size:1.1rem; }
+    .modal-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:12px; }
+    .modal-actions button { padding:11px; border:0; border-radius:8px; font-weight:700; }
+    .modal-cancel { background:#e2e8f0; color:#334155; }
+    .modal-confirm { background:#dc2626; color:white; }
+    .small-note { font-size:.78rem; color:#64748b; line-height:1.4; }
+    .coverage-editor { display:none; }
+    .coverage-editor.show { display:block; }
+    textarea#coverageJson { font-family:monospace; min-height:130px; }
+    @media (max-width:420px) { body{padding:8px}.section-card{padding:11px}#map{height:260px}header.hero-header h1{font-size:1.12rem}input,textarea,select.admin-select,.mode-btn,.choice-btn,.gps-btn{font-size:16px}.two-col{grid-template-columns:1fr}.price-banner{padding:10px}.price-banner strong{font-size:1.2rem} }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="hero-header">
+      <div class="hero-top-row">
+        <span class="hero-badge">Tampico y Ciudad Madero</span>
+        <span id="availabilityBadge" class="availability-pill">🟢 Repartidor disponible</span>
+      </div>
+      <h1 id="businessTitle">🛵 Envíos Express Tampico y Madero</h1>
+      <p id="businessSubtitle">Cotiza tu envío al instante, marca recolección y entrega en el mapa o escribe la dirección y confirma por WhatsApp.</p>
+      <div class="quick-status-row" role="group" aria-label="Disponibilidad del repartidor">
+        <button type="button" id="qStatusAvailable" class="quick-status-btn active" onclick="quickSetAvailability('available')">🟢 Disponible</button>
+        <button type="button" id="qStatusBusy" class="quick-status-btn" onclick="quickSetAvailability('busy')">🟡 Ocupado</button>
+        <button type="button" id="qStatusOffline" class="quick-status-btn" onclick="quickSetAvailability('offline')">🔴 No disp.</button>
+      </div>
+    </header>
+
+    <div id="availabilityBanner" class="availability-banner" role="status" aria-live="polite"></div>
+
+    <button type="button" class="secondary-btn admin-entry" onclick="toggleAdmin()">⚙️ Administración local (pedidos y disponibilidad)</button>
+    <div id="adminPanel" class="admin-panel" style="display:none">
+      <div class="section-card settings-card">
+        <h2 class="section-title">Disponibilidad del repartidor</h2>
+        <label class="hint" for="courierStatusSelect">Estado visible en este navegador (si marcas "No disponible", se desactiva el botón de solicitud)</label>
+        <select id="courierStatusSelect" class="admin-select" onchange="saveCourierAvailability()">
+          <option value="available">🟢 Disponible (recibiendo pedidos ahora)</option>
+          <option value="busy">🟡 En entrega / ocupado (puede demorar unos minutos)</option>
+          <option value="offline">🔴 No disponible (fuera de servicio por el momento)</option>
+        </select>
+        <input id="courierStatusNoteInput" placeholder="Nota opcional (ej. Vuelvo a las 6:00 PM o tiempo aprox. 20 min)" maxlength="140" onchange="saveCourierAvailability()" />
+        <button type="button" class="secondary-btn" onclick="saveCourierAvailability(true)">Actualizar disponibilidad</button>
+      </div>
+
+      <div class="section-card settings-card">
+        <h2 class="section-title">Configuración del cotizador</h2>
+        <label class="hint">Identificador del negocio (separa los datos locales)</label>
+        <input id="businessId" placeholder="Ej. negocio-tortas" maxlength="50" />
+        <div class="two-col"><input id="businessName" placeholder="Nombre del negocio" maxlength="100"/><input id="businessWhatsApp" placeholder="WhatsApp: 52 + 10 dígitos" inputmode="numeric" maxlength="12"/></div>
+        <div class="two-col"><input id="baseRate" type="number" min="0" step="1" placeholder="Tarifa base MXN"/><input id="perKmRate" type="number" min="0" step="0.5" placeholder="Precio por km MXN"/></div>
+        <input id="minimumRate" type="number" min="0" step="1" placeholder="Tarifa mínima MXN"/>
+        <input id="routingEndpointInput" type="url" placeholder="Endpoint de rutas (https://...)"/>
+        <input id="geocodingEndpointInput" type="url" placeholder="Endpoint de geocodificación (https://...)"/>
+        <button type="button" class="secondary-btn" onclick="saveBusinessSettings()">Guardar configuración</button>
+        <button type="button" class="secondary-btn" onclick="toggleCoverageEditor()">Revisar / editar cobertura</button>
+        <div id="coverageEditor" class="coverage-editor"><p class="small-note">El área azul actual es aproximada y NO está validada. Edita pares [latitud,longitud] tras revisar el área real en el mapa. Guardar coordenadas no verifica calles, límites ni disponibilidad.</p><textarea id="coverageJson" rows="7" aria-label="Coordenadas del polígono"></textarea><button type="button" class="secondary-btn" onclick="saveCoveragePolygon()">Guardar polígono local</button></div>
+        <p class="small-note">Prototipo local: configuración, disponibilidad e historial se guardan en este navegador, no se sincronizan con otros teléfonos. Para varios usuarios/negocios reales hace falta backend, autenticación y base de datos. Los servicios públicos de mapas, geocodificación y rutas pueden limitarse; para producción configura un proveedor contratado o servidor propio.</p>
+      </div>
+    </div>
+
+    <!-- SECCIÓN 1: MAPA Y PUNTOS -->
+    <section class="section-card" aria-labelledby="secMapTitle">
+      <span class="section-kicker">Paso 1</span>
+      <h2 id="secMapTitle" class="section-heading">Origen del negocio y destino del cliente</h2>
+
+      <div id="savedOriginBox" class="saved-origin-box">
+        <span id="savedOriginText">🏪 <b>Origen del negocio:</b> Sin guardar (se guardará automáticamente al marcar recolección).</span>
+        <button type="button" onclick="editBusinessOrigin()">Cambiar origen</button>
+      </div>
+
+      <div id="map"></div>
+
+      <div class="mode-btns">
+        <button type="button" id="btnPickup" class="mode-btn active-pickup" onclick="setMode('pickup')">
+          📍 1. Negocio (Recoger)
+        </button>
+        <button type="button" id="btnDropoff" class="mode-btn" onclick="setMode('dropoff')">
+          🏁 2. Cliente (Entregar)
+        </button>
+      </div>
+
+      <button type="button" id="btnUseGps" class="gps-btn" onclick="useCurrentLocationForActivePoint()">
+        🛰️ Usar mi ubicación actual (GPS) para el punto activo
+      </button>
+
+      <div class="coords-box" id="statusCoords">
+        Recolección: <b>Sin marcar</b><br>
+        Entrega: <b>Sin marcar</b>
+      </div>
+
+      <div id="zoneAlert" class="alert" role="status" aria-live="polite"></div>
+    </section>
+
+    <!-- SECCIÓN 2: COTIZACIÓN Y DATOS RÁPIDOS -->
+    <section class="section-card" aria-labelledby="secDetailsTitle">
+      <span class="section-kicker">Paso 2</span>
+      <h2 id="secDetailsTitle" class="section-heading">Cotización y datos del envío</h2>
+
+      <div class="price-banner">
+        <div>
+          <span>Distancia estimada: <b id="distLabel">0.0 km</b></span><br>
+          <span>Tiempo estimado de entrega: <b id="etaLabel">-- min</b></span><br>
+          <span>Tarifa de envío</span>
+        </div>
+        <strong id="priceLabel">$0 MXN</strong>
+      </div>
+      <div id="priceBreakdown" class="price-breakdown"></div>
+
+      <span class="field-label">Tipo de envío</span>
+      <div class="choice-grid" role="group" aria-label="Tipo de pedido">
+        <button type="button" id="btnTypeFood" class="choice-btn active-service" onclick="setServiceType('Comida')">
+          🍽️ Comida
+        </button>
+        <button type="button" id="btnTypeParcel" class="choice-btn" onclick="setServiceType('Paquetería')">
+          📦 Paquetería
+        </button>
+      </div>
+
+      <input type="text" id="clientName" placeholder="Nombre del negocio o quien solicita" autocomplete="name" maxlength="80" oninput="saveBusinessOriginProfile(); updateSendButtonState()" required />
+
+      <div id="phoneFieldsBox" class="phone-fields-box">
+        <div id="senderPhoneWrap" style="display:none;">
+          <label class="field-label" for="senderPhone">Teléfono del remitente (10 dígitos)</label>
+          <input type="tel" id="senderPhone" placeholder="10 dígitos del remitente (ej. 8331234567)" inputmode="numeric" maxlength="15" oninput="updateSendButtonState()" />
+        </div>
+        <div id="recipientPhoneWrap">
+          <label class="field-label" id="recipientPhoneLabel" for="recipientPhone">Teléfono del cliente que recibe (10 dígitos)</label>
+          <input type="tel" id="recipientPhone" placeholder="10 dígitos del cliente (ej. 8331234567)" inputmode="numeric" maxlength="15" oninput="updateSendButtonState()" required />
+        </div>
+      </div>
+
+      <input type="text" id="pickupRef" placeholder="1. Dirección de recolección (negocio)" maxlength="220" required />
+      <input type="text" id="dropoffRef" placeholder="2. Dirección de entrega (cliente)" maxlength="220" required />
+      <textarea id="packageNotes" rows="2" placeholder="Orden, referencias de fachada o cambio requerido (opcional)" maxlength="500"></textarea>
+
+      <p class="hint">El nombre y origen del negocio se quedan guardados en este teléfono para el siguiente pedido; solo cambia el destino del cliente.</p>
+    </section>
+
+    <!-- SECCIÓN 3: PAGO DEL ENVÍO Y ENVÍO POR WHATSAPP -->
+    <section class="section-card" aria-labelledby="secConfirmTitle">
+      <span class="section-kicker">Paso 3</span>
+      <h2 id="secConfirmTitle" class="section-heading">Pago del envío y solicitud</h2>
+
+      <div class="choice-grid" role="group" aria-label="Método de pago del envío">
+        <button type="button" id="btnPayCash" class="choice-btn active-payment" onclick="setPaymentMethod('Efectivo')">
+          💵 Efectivo al entregar
+        </button>
+        <button type="button" id="btnPayTransfer" class="choice-btn" onclick="setPaymentMethod('Tarjeta / Transferencia')">
+          💳 Transferencia previa
+        </button>
+      </div>
+
+      <p class="payment-subnote" id="paymentSubnote">
+        * El envío se liquida en efectivo al entregar (o previo por transferencia enviando comprobante por WhatsApp).
+      </p>
+
+      <div class="store-confirm-box">
+        <label class="store-confirm-row" for="confirmStoreReadyCheck">
+          <input type="checkbox" id="confirmStoreReadyCheck" onchange="updateSendButtonState()" />
+          <span id="confirmStoreReadyText"><b>Confirmo que el pedido ya está apartado o pagado en el negocio</b> (el repartidor solo recolecta y entrega).</span>
+        </label>
+      </div>
+
+      <div class="address-policy-box">
+        <b>Cambio de dirección:</b> Verifica bien recolección y entrega antes de solicitar. Si ya voy en camino o en sitio, cualquier cambio se recotiza por WhatsApp antes de avanzar.
+      </div>
+
+      <button type="button" id="sendBtn" class="btn-order" onclick="sendOrder()" disabled>
+        Solicitar Envío por WhatsApp
+      </button>
+      <button type="button" class="btn-reset" onclick="requestReset()">Nuevo pedido (conservar origen del negocio)</button>
+    </section>
+
+    <div id="adminOrdersPanel" class="admin-panel" style="display:none"><div class="section-card orders-card"><h2 class="section-title">Historial local de pedidos</h2><p class="small-note">Pedidos registrados en este dispositivo solamente. No sincroniza ni confirma que el cliente haya enviado el WhatsApp.</p><div id="ordersHistory"></div><button type="button" class="danger-btn" onclick="confirmClearOrders()">Borrar todo el historial</button></div><button type="button" class="secondary-btn" onclick="toggleAdmin(false)">Cerrar administración</button></div>
+  </div>
+  <div id="confirmModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirmTitle"><div class="modal"><h2 id="confirmTitle">Confirmar acción</h2><p id="confirmMessage">¿Deseas continuar?</p><div class="modal-actions"><button class="modal-cancel" type="button" onclick="closeConfirm()">Cancelar</button><button class="modal-confirm" type="button" id="confirmActionBtn">Confirmar</button></div></div></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@5/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.1.3/leaflet-maplibre-gl.js"></script>
+  <script>
+    const MI_WHATSAPP = "528334602943";
+    const DEFAULT_SETTINGS={name:"Envíos Express Tampico y Madero",whatsapp:MI_WHATSAPP,base:35,perKm:9,minimum:45,routingEndpoint:"https://router.project-osrm.org",geocodingEndpoint:"https://nominatim.openstreetmap.org"};
+    let businessSettings={...DEFAULT_SETTINGS},businessId="default",orders=[];
+    let courierAvailability={status:"available",note:""};
+    const FACTOR_RUTA=1.25;
+    let ROUTING_ENDPOINT=DEFAULT_SETTINGS.routingEndpoint;
+    let GEOCODING_ENDPOINT=DEFAULT_SETTINGS.geocodingEndpoint;
+
+    const TAMPICO_MADERO_POLYGON = [
+      [22.2080, -97.8780],
+      [22.2120, -97.8350],
+      [22.2480, -97.7820],
+      [22.3120, -97.7980],
+      [22.3320, -97.8450],
+      [22.3180, -97.8980],
+      [22.2650, -97.9150],
+      [22.2250, -97.8950]
+    ];
+
+    const DEFAULT_COVERAGE=TAMPICO_MADERO_POLYGON.slice();
+    let currentMode='pickup', pickupPoint=null, dropoffPoint=null;
+    let serviceType='Comida', paymentMethod='Efectivo';
+    let pickupMarker=null, dropoffMarker=null, routeLine=null, currentQuote=null, map=null;
+    let routeRequestId=0,coverageLayer=null;
+    const geocodeRequestIds={pickupRef:0,dropoffRef:0};
+    const forwardSearchTimers={pickupRef:null,dropoffRef:null};
+    const manuallyEdited={pickupRef:false,dropoffRef:false};
+
+    function renderCourierAvailability() {
+      const badge = document.getElementById('availabilityBadge');
+      const banner = document.getElementById('availabilityBanner');
+      const sendBtn = document.getElementById('sendBtn');
+      const status = courierAvailability.status || 'available';
+      const note = (courierAvailability.note || '').trim();
+
+      badge.className = 'availability-pill';
+      banner.className = 'availability-banner';
+      banner.textContent = '';
+
+      const qAvail = document.getElementById('qStatusAvailable');
+      const qBusy = document.getElementById('qStatusBusy');
+      const qOff = document.getElementById('qStatusOffline');
+      if (qAvail) qAvail.className = status === 'available' ? 'quick-status-btn active' : 'quick-status-btn';
+      if (qBusy) qBusy.className = status === 'busy' ? 'quick-status-btn active' : 'quick-status-btn';
+      if (qOff) qOff.className = status === 'offline' ? 'quick-status-btn active' : 'quick-status-btn';
+
+      if (status === 'busy') {
+        badge.classList.add('busy');
+        badge.textContent = '🟡 Repartidor ocupado (en entrega)';
+        banner.classList.add('busy');
+        banner.textContent = note
+          ? `Repartidor ocupado actualmente: ${note}`
+          : 'Repartidor ocupado en entrega actualmente. Puedes cotizar y enviar tu solicitud; se atenderá en cuanto quede libre.';
+        sendBtn.textContent = 'Solicitar Envío por WhatsApp';
+      } else if (status === 'offline') {
+        badge.classList.add('offline');
+        badge.textContent = '🔴 Repartidor no disponible';
+        banner.classList.add('offline');
+        banner.textContent = note
+          ? `Servicio pausado temporalmente: ${note}`
+          : 'El repartidor no está disponible por el momento. Puedes cotizar tu ruta, pero el envío por WhatsApp está pausado.';
+        sendBtn.textContent = 'Repartidor no disponible';
+      } else {
+        badge.textContent = '🟢 Repartidor disponible';
+        if (note) {
+          banner.className = 'alert ok';
+          banner.style.display = 'block';
+          banner.textContent = `Estado del servicio: ${note}`;
+        } else {
+          banner.style.display = 'none';
+        }
+        sendBtn.textContent = 'Solicitar Envío por WhatsApp';
+      }
+      updateSendButtonState();
+    }
+
+    function quickSetAvailability(status) {
+      if (!['available', 'busy', 'offline'].includes(status)) return;
+      const sel = document.getElementById('courierStatusSelect');
+      if (sel) sel.value = status;
+      saveCourierAvailability(true);
+    }
+
+    function loadCourierAvailability() {
+      const raw = localStorage.getItem(storageKey('availability'));
+      try {
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && ['available', 'busy', 'offline'].includes(parsed.status)) {
+          courierAvailability = { status: parsed.status, note: String(parsed.note || '') };
+        } else {
+          courierAvailability = { status: 'available', note: '' };
+        }
+      } catch (e) {
+        courierAvailability = { status: 'available', note: '' };
+      }
+      document.getElementById('courierStatusSelect').value = courierAvailability.status;
+      document.getElementById('courierStatusNoteInput').value = courierAvailability.note;
+      renderCourierAvailability();
+    }
+
+    function saveCourierAvailability(notify = false) {
+      const status = document.getElementById('courierStatusSelect').value;
+      const note = document.getElementById('courierStatusNoteInput').value.trim();
+      courierAvailability = {
+        status: ['available', 'busy', 'offline'].includes(status) ? status : 'available',
+        note
+      };
+      localStorage.setItem(storageKey('availability'), JSON.stringify(courierAvailability));
+      renderCourierAvailability();
+      if (notify) {
+        showAlert('Disponibilidad del repartidor actualizada en este navegador.', 'ok');
+      }
+    }
+
+    function normalizePhoneDigits(val) {
+      return String(val || '').replace(/\D/g, '');
+    }
+
+    function isValidPhone10(val) {
+      return /^\d{10}$/.test(normalizePhoneDigits(val));
+    }
+
+    function setServiceType(type) {
+      serviceType = type;
+      const isParcel = type === 'Paquetería';
+      document.getElementById('btnTypeFood').className = type === 'Comida' ? 'choice-btn active-service' : 'choice-btn';
+      document.getElementById('btnTypeParcel').className = isParcel ? 'choice-btn active-service' : 'choice-btn';
+
+      const senderWrap = document.getElementById('senderPhoneWrap');
+      const senderInput = document.getElementById('senderPhone');
+      const recipientInput = document.getElementById('recipientPhone');
+      const recipientLabel = document.getElementById('recipientPhoneLabel');
+
+      if (senderWrap) senderWrap.style.display = isParcel ? 'block' : 'none';
+      if (senderInput) {
+        senderInput.required = isParcel;
+        if (!isParcel) senderInput.value = '';
+      }
+      if (recipientLabel) {
+        recipientLabel.textContent = isParcel
+          ? 'Teléfono del destinatario (obligatorio en paquetería)'
+          : 'Teléfono del destinatario (obligatorio en comida)';
+      }
+      if (recipientInput) {
+        recipientInput.required = true;
+      }
+
+      const notesEl = document.getElementById('packageNotes');
+      notesEl.placeholder = type === 'Comida'
+        ? 'Detalle del pedido de comida (ej. Restaurante, número de orden o indicaciones)'
+        : 'Detalle de paquetería (ej. Llaves, documentos, caja chica o quién recibe)';
+
+      const confirmTextEl = document.getElementById('confirmStoreReadyText');
+      const confirmCheckEl = document.getElementById('confirmStoreReadyCheck');
+      if (confirmCheckEl) {
+        confirmCheckEl.checked = false;
+      }
+      if (confirmTextEl) {
+        confirmTextEl.innerHTML = type === 'Comida'
+          ? '<b>Confirmo que mi pedido ya está apartado o pagado en el comercio</b> (el repartidor solo acude a recolectar y entregar).'
+          : '<b>Confirmo que la paquetería está lista para recolectar</b> y no contiene artículos prohibidos o peligrosos.';
+      }
+      updateSendButtonState();
+    }
+
+    function setPaymentMethod(method) {
+      paymentMethod = method;
+      document.getElementById('btnPayCash').className = method === 'Efectivo' ? 'choice-btn active-payment' : 'choice-btn';
+      document.getElementById('btnPayTransfer').className = method === 'Tarjeta / Transferencia' ? 'choice-btn active-payment' : 'choice-btn';
+      const subnote = document.getElementById('paymentSubnote');
+      if (subnote) {
+        subnote.textContent = method === 'Tarjeta / Transferencia'
+          ? '* En transferencia, envía el comprobante por WhatsApp antes de iniciar la recolección.'
+          : '* El envío se liquida en efectivo al entregar (anota en detalle si requieres cambio).';
+      }
+      updateSendButtonState();
+    }
+
+    function updateSendButtonState() {
+      const storeConfirmed = Boolean(document.getElementById('confirmStoreReadyCheck')?.checked);
+      const hasQuote = Boolean(pickupPoint && dropoffPoint && currentQuote);
+      const nameOk = (document.getElementById('clientName')?.value.trim().length || 0) >= 2;
+      const isParcel = serviceType === 'Paquetería';
+      const senderPhoneOk = !isParcel || isValidPhone10(document.getElementById('senderPhone')?.value);
+      const recipientPhoneOk = isValidPhone10(document.getElementById('recipientPhone')?.value);
+      const pickupOk = (document.getElementById('pickupRef')?.value.trim().length || 0) >= 5;
+      const dropoffOk = (document.getElementById('dropoffRef')?.value.trim().length || 0) >= 5;
+      const isOnline = courierAvailability.status !== 'offline';
+      document.getElementById('sendBtn').disabled = !(
+        hasQuote && storeConfirmed &&
+        nameOk && senderPhoneOk && recipientPhoneOk &&
+        pickupOk && dropoffOk && isOnline
+      );
+    }
+
+    function updateSavedOriginBanner() {
+      const boxText = document.getElementById('savedOriginText');
+      if (!boxText) return;
+      const bizName = (document.getElementById('clientName')?.value || '').trim();
+      const pickupAddr = (document.getElementById('pickupRef')?.value || '').trim();
+      if (pickupPoint && pickupAddr && !pickupAddr.startsWith('Buscando dirección')) {
+        const label = bizName ? `${escapeHtml(bizName)} — ${escapeHtml(pickupAddr)}` : escapeHtml(pickupAddr);
+        boxText.innerHTML = `🏪 <b>Origen guardado:</b> ${label}`;
+      } else {
+        boxText.innerHTML = '🏪 <b>Origen del negocio:</b> Sin guardar (se guardará automáticamente al marcar recolección).';
+      }
+    }
+
+    function saveBusinessOriginProfile() {
+      const bizName = (document.getElementById('clientName')?.value || '').trim();
+      const pickupAddr = (document.getElementById('pickupRef')?.value || '').trim();
+      if (!pickupPoint || !pickupAddr || pickupAddr.startsWith('Buscando dirección')) {
+        updateSavedOriginBanner();
+        return;
+      }
+      const profile = {
+        name: bizName,
+        pickupRef: pickupAddr,
+        pickupPoint: { lat: pickupPoint.lat, lng: pickupPoint.lng }
+      };
+      localStorage.setItem(storageKey('business_origin'), JSON.stringify(profile));
+      updateSavedOriginBanner();
+    }
+
+    function loadBusinessOriginProfile() {
+      const raw = localStorage.getItem(storageKey('business_origin'));
+      if (!raw) {
+        updateSavedOriginBanner();
+        return;
+      }
+      try {
+        const p = JSON.parse(raw);
+        if (p && p.pickupPoint && Number.isFinite(p.pickupPoint.lat) && Number.isFinite(p.pickupPoint.lng)) {
+          if (p.name && !document.getElementById('clientName').value) {
+            document.getElementById('clientName').value = p.name;
+          }
+          if (p.pickupRef) {
+            document.getElementById('pickupRef').value = p.pickupRef;
+          }
+          placePointOnMap('pickup', p.pickupPoint.lat, p.pickupPoint.lng, { syncAddress: false, panToPoint: true });
+          setMode('dropoff');
+        }
+      } catch (e) {}
+      updateSavedOriginBanner();
+    }
+
+    function editBusinessOrigin() {
+      setMode('pickup');
+      const pickupInput = document.getElementById('pickupRef');
+      if (pickupInput) {
+        pickupInput.focus();
+        pickupInput.select();
+      }
+      showAlert('Toca el mapa o escribe la nueva dirección de recolección del negocio.', 'ok');
+    }
+
+    function useCurrentLocationForActivePoint() {
+      const gpsBtn = document.getElementById('btnUseGps');
+      if (!navigator.geolocation) {
+        showAlert('Este navegador no soporta geolocalización GPS.', 'error');
+        return;
+      }
+      if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+        showAlert('El GPS del navegador requiere HTTPS o localhost (si abres el archivo local directamente, el navegador puede bloquearlo).', 'warning');
+      }
+
+      const targetMode = currentMode === 'dropoff' ? 'dropoff' : 'pickup';
+      const inputId = targetMode === 'pickup' ? 'pickupRef' : 'dropoffRef';
+      const originalText = gpsBtn.textContent;
+      gpsBtn.disabled = true;
+      gpsBtn.textContent = '🛰️ Obteniendo ubicación GPS…';
+      showAlert('Solicitando ubicación GPS actual…', 'warning');
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          gpsBtn.disabled = false;
+          gpsBtn.textContent = originalText;
+          const lat = Number(pos.coords.latitude);
+          const lng = Number(pos.coords.longitude);
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+            showAlert('No se recibieron coordenadas GPS válidas.', 'error');
+            return;
+          }
+          if (!isPointInPolygon(lat, lng, TAMPICO_MADERO_POLYGON)) {
+            showAlert('Tu ubicación GPS actual queda fuera del área de cobertura. Marca un punto dentro del área azul.', 'error');
+            if (map) map.panTo([lat, lng], { animate: true });
+            return;
+          }
+          manuallyEdited[inputId] = false;
+          placePointOnMap(targetMode, lat, lng, { syncAddress: true, panToPoint: true });
+          if (targetMode === 'pickup') {
+            setMode('dropoff');
+          }
+        },
+        (err) => {
+          gpsBtn.disabled = false;
+          gpsBtn.textContent = originalText;
+          let msg = 'No se pudo obtener tu ubicación GPS.';
+          if (err && err.code === 1) msg = 'Permiso de ubicación denegado. Activa el GPS y permite el acceso en tu navegador.';
+          else if (err && err.code === 2) msg = 'Señal GPS no disponible en este momento. Intenta de nuevo o toca el mapa.';
+          else if (err && err.code === 3) msg = 'Se agotó el tiempo al buscar tu ubicación GPS. Intenta de nuevo.';
+          showAlert(msg, 'warning');
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      );
+    }
+
+    function placePointOnMap(pointKind, lat, lng, options = {}) {
+      if (!map) return;
+      const { syncAddress = false, panToPoint = true } = options;
+      const inputId = pointKind === 'pickup' ? 'pickupRef' : 'dropoffRef';
+      const popupLabel = pointKind === 'pickup' ? '📍 Recolección' : '🏁 Entrega';
+
+      if (pointKind === 'pickup') {
+        pickupPoint = { lat, lng };
+        if (pickupMarker) map.removeLayer(pickupMarker);
+        pickupMarker = L.marker([lat, lng]).addTo(map).bindPopup(popupLabel).openPopup();
+        if (syncAddress) fillAddressFromCoords(lat, lng, inputId);
+        else saveBusinessOriginProfile();
+      } else {
+        dropoffPoint = { lat, lng };
+        if (dropoffMarker) map.removeLayer(dropoffMarker);
+        dropoffMarker = L.marker([lat, lng]).addTo(map).bindPopup(popupLabel).openPopup();
+        if (syncAddress) fillAddressFromCoords(lat, lng, inputId);
+      }
+
+      if (panToPoint) {
+        map.panTo([lat, lng], { animate: true });
+      }
+      updateQuote();
+    }
+
+    function initMap() {
+      if (typeof L === 'undefined') {
+        showAlert('No cargó Leaflet. Revisa tu conexión o bloqueadores del navegador.','error');
+        return;
+      }
+      map=L.map('map').setView([22.255,-97.845],12);
+
+      if (typeof L.maplibreGL !== 'function' || typeof maplibregl === 'undefined') {
+        showAlert('No cargó el motor de mapas. Revisa tu conexión e intenta recargar la página.','error');
+        return;
+      }
+      const mapLayer=L.maplibreGL({
+        style:'https://tiles.openfreemap.org/styles/liberty',
+        attribution:'&copy; OpenFreeMap &copy; OpenMapTiles &copy; OpenStreetMap contributors'
+      }).addTo(map);
+      mapLayer.on('add',()=>{
+        const glMap=mapLayer.getMaplibreMap();
+        glMap.on('error',()=>showAlert('El proveedor de mapas tuvo un problema temporal. Recarga la página para reintentar.','warning'));
+      });
+      coverageLayer=L.polygon(TAMPICO_MADERO_POLYGON,{color:'#0284c7',fillColor:'#38bdf8',fillOpacity:.15,weight:2}).addTo(map);
+
+      map.on('click',function(e){
+        const {lat,lng}=e.latlng;
+        if(!isPointInPolygon(lat,lng,TAMPICO_MADERO_POLYGON)) {
+          showAlert('Ese punto está fuera del polígono de cobertura. Selecciona dentro del área azul.','error');
+          return;
+        }
+        if(currentMode==='pickup') {
+          manuallyEdited.pickupRef = false;
+          placePointOnMap('pickup', lat, lng, { syncAddress: true, panToPoint: false });
+          setMode('dropoff');
+        } else {
+          manuallyEdited.dropoffRef = false;
+          placePointOnMap('dropoff', lat, lng, { syncAddress: true, panToPoint: false });
+        }
+      });
+      setTimeout(()=>map.invalidateSize(),200);
+    }
+
+    function formatNominatimAddress(data,lat,lng) {
+      if(!data || !data.address) return data?.display_name || `Ubicación: ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      const a=data.address;
+      const road=a.road||a.pedestrian||a.footway||a.street||a.path||'';
+      const house=a.house_number?` #${a.house_number}`:'';
+      const neighbourhood=a.neighbourhood||a.suburb||a.quarter||a.residential||a.city_district||'';
+      const city=a.city||a.town||a.municipality||a.village||'';
+      const parts=[];
+      if(road) parts.push(`${road}${house}`);
+      if(neighbourhood) parts.push(neighbourhood);
+      if(city) parts.push(city);
+      return parts.length?parts.join(', '):(data.display_name||`Ubicación: ${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+    }
+
+    async function fillAddressFromCoords(lat,lng,inputId) {
+      const input=document.getElementById(inputId);
+      const requestId=++geocodeRequestIds[inputId];
+      manuallyEdited[inputId]=false;
+      input.value='Buscando dirección…';
+      updateSendButtonState();
+      const endpoint=`${GEOCODING_ENDPOINT}/reverse?format=jsonv2&lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lng)}&zoom=18&addressdetails=1`;
+      try {
+        const response=await fetch(endpoint,{headers:{'Accept-Language':'es'}});
+        if(!response.ok) throw new Error('Reverse geocoding failed');
+        const data=await response.json();
+        if(requestId!==geocodeRequestIds[inputId] || manuallyEdited[inputId]) return;
+        input.value=formatNominatimAddress(data,lat,lng);
+        if(inputId==='pickupRef') saveBusinessOriginProfile();
+        updateSendButtonState();
+      } catch(error) {
+        if(requestId!==geocodeRequestIds[inputId] || manuallyEdited[inputId]) return;
+        input.value=`Ubicación (${lat.toFixed(5)}, ${lng.toFixed(5)}) - escribe calle y colonia`;
+        updateSendButtonState();
+        showAlert('No se pudo obtener automáticamente la dirección. Escribe o corrige la calle y colonia manualmente.','warning');
+      }
+    }
+
+    async function geocodeTypedAddress(inputId) {
+      const input = document.getElementById(inputId);
+      const rawQuery = input.value.trim();
+      if (rawQuery.length < 5 || rawQuery.startsWith('Buscando dirección') || rawQuery.startsWith('Ubicación (')) return;
+
+      const requestId = ++geocodeRequestIds[inputId];
+      const pointKind = inputId === 'pickupRef' ? 'pickup' : 'dropoff';
+      const queryWithRegion = /tampico|madero|tamaulipas/i.test(rawQuery)
+        ? rawQuery
+        : `${rawQuery}, Tampico, Tamaulipas, México`;
+
+      const endpoint = `${GEOCODING_ENDPOINT}/search?format=jsonv2&limit=1&countrycodes=mx&viewbox=-97.93,22.35,-97.76,22.19&q=${encodeURIComponent(queryWithRegion)}`;
+
+      try {
+        const response = await fetch(endpoint, { headers: { 'Accept-Language': 'es' } });
+        if (!response.ok) throw new Error('Forward geocoding failed');
+        const results = await response.json();
+        if (requestId !== geocodeRequestIds[inputId]) return;
+
+        if (!Array.isArray(results) || !results.length) {
+          showAlert('No se encontró coincidencia en el mapa para esa dirección. Verifica o toca el punto directamente en el mapa.', 'warning');
+          return;
+        }
+
+        const lat = Number(results[0].lat);
+        const lng = Number(results[0].lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+        if (!isPointInPolygon(lat, lng, TAMPICO_MADERO_POLYGON)) {
+          showAlert('La dirección encontrada queda fuera del área de cobertura Tampico / Madero. Ajusta el pin o elige un punto dentro del área azul.', 'warning');
+          return;
+        }
+
+        placePointOnMap(pointKind, lat, lng, { syncAddress: false, panToPoint: true });
+      } catch (err) {
+        if (requestId !== geocodeRequestIds[inputId]) return;
+        showAlert('No se pudo ubicar automáticamente la dirección escrita. Puedes tocar el mapa para marcar el punto exacto.', 'warning');
+      }
+    }
+
+    function scheduleTypedAddressGeocode(inputId, delayMs = 750) {
+      if (forwardSearchTimers[inputId]) clearTimeout(forwardSearchTimers[inputId]);
+      forwardSearchTimers[inputId] = setTimeout(() => {
+        geocodeTypedAddress(inputId);
+      }, delayMs);
+    }
+
+    function setMode(mode) {
+      currentMode=mode;
+      document.getElementById('btnPickup').className=mode==='pickup'?'mode-btn active-pickup':'mode-btn';
+      document.getElementById('btnDropoff').className=mode==='dropoff'?'mode-btn active-dropoff':'mode-btn';
+    }
+
+    function isPointInPolygon(lat,lng,polygon) {
+      let inside=false;
+      for(let i=0,j=polygon.length-1;i<polygon.length;j=i++) {
+        const xi=polygon[i][0], yi=polygon[i][1], xj=polygon[j][0], yj=polygon[j][1];
+        const intersect=((yi>lng)!==(yj>lng)) && (lat<(xj-xi)*(lng-yi)/(yj-yi)+xi);
+        if(intersect) inside=!inside;
+      }
+      return inside;
+    }
+
+    function calculateDistanceKm(p1,p2) {
+      const rad=d=>d*Math.PI/180, R=6371;
+      const dLat=rad(p2.lat-p1.lat), dLng=rad(p2.lng-p1.lng);
+      const a=Math.sin(dLat/2)**2+Math.cos(rad(p1.lat))*Math.cos(rad(p2.lat))*Math.sin(dLng/2)**2;
+      return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+    }
+
+    function showAlert(msg,type) {
+      const box=document.getElementById('zoneAlert');
+      box.textContent=msg;
+      box.className='alert '+type;
+      box.style.display='block';
+    }
+    function hideAlert() {
+      const box=document.getElementById('zoneAlert');
+      box.textContent='';
+      box.className='alert';
+      box.style.display='none';
+    }
+    function updateCoords() {
+      document.getElementById('statusCoords').innerHTML=
+        `Recolección: <b>${pickupPoint?pickupPoint.lat.toFixed(5)+', '+pickupPoint.lng.toFixed(5):'Sin marcar'}</b><br>`+
+        `Entrega: <b>${dropoffPoint?dropoffPoint.lat.toFixed(5)+', '+dropoffPoint.lng.toFixed(5):'Sin marcar'}</b>`;
+    }
+    function clearQuote() {
+      currentQuote=null;
+      document.getElementById('distLabel').textContent='0.0 km';
+      document.getElementById('etaLabel').textContent='-- min';
+      document.getElementById('priceLabel').textContent='$0 MXN';
+      const breakdown=document.getElementById('priceBreakdown');
+      breakdown.textContent='';
+      breakdown.className='price-breakdown';
+      updateSendButtonState();
+    }
+
+    async function getRoadRoute(p1,p2) {
+      const coords=`${p1.lng},${p1.lat};${p2.lng},${p2.lat}`;
+      const url=`${ROUTING_ENDPOINT}/route/v1/driving/${coords}?overview=full&geometries=geojson`;
+      const controller=new AbortController();
+      const timeoutId=setTimeout(()=>controller.abort(),12000);
+      try {
+        const response=await fetch(url,{signal:controller.signal});
+        if(!response.ok) throw new Error('Routing service error');
+        const data=await response.json();
+        if(data.code!=='Ok'||!data.routes?.length) throw new Error('No route returned');
+        const r=data.routes[0];
+        if(!Number.isFinite(r.distance)||r.distance<=0||!r.geometry?.coordinates?.length) throw new Error("Respuesta de ruta inválida");
+        const durationSec=Number.isFinite(r.duration)&&r.duration>0?r.duration:null;
+        return {km:r.distance/1000,durationSec,geometry:r.geometry.coordinates.map(c=>[c[1],c[0]])};
+      } finally { clearTimeout(timeoutId); }
+    }
+
+    function estimateDeliveryMinutes(km,mode,durationSec=null) {
+      const pickupBufferMin=mode==='road'?7:8;
+      const travelMin=Number.isFinite(durationSec)&&durationSec>0
+        ? (durationSec/60)*1.15
+        : (km/24)*60;
+      return Math.max(10,Math.round(pickupBufferMin+travelMin));
+    }
+
+    function renderQuote(km,mode,durationSec=null) {
+      const subtotal=businessSettings.base+km*businessSettings.perKm;
+      const finalPrice=Math.max(businessSettings.minimum,Math.ceil(subtotal));
+      const etaMin=estimateDeliveryMinutes(km,mode,durationSec);
+      currentQuote={km:Number(km.toFixed(2)),finalPrice,mode,etaMin};
+      document.getElementById('distLabel').textContent=`${currentQuote.km.toFixed(2)} km${mode==='approx'?' (aprox.)':''}`;
+      document.getElementById('etaLabel').textContent=`~${etaMin} min${mode==='approx'?' (aprox.)':''}`;
+      document.getElementById('priceLabel').textContent=`$${finalPrice} MXN`;
+      const breakdown=document.getElementById('priceBreakdown');
+      breakdown.innerHTML=
+        `<div class="line"><span>Tarifa base</span><b>$${businessSettings.base.toFixed(2)}</b></div>`+
+        `<div class="line"><span>${mode==='road'?'Ruta vial':'Distancia aproximada'} (${currentQuote.km.toFixed(2)} km × $${businessSettings.perKm})</span><b>$${(km*businessSettings.perKm).toFixed(2)}</b></div>`+
+        `<div class="line"><span>Tiempo estimado</span><b>~${etaMin} min (incluye recolección)</b></div>`+
+        `<div class="line"><span>Subtotal</span><b>$${subtotal.toFixed(2)}</b></div>`+
+        `<div class="line"><span>Mínimo aplicado</span><b>${subtotal<businessSettings.minimum?'Sí':'No'}</b></div>`+
+        `<div class="line"><span>Total</span><b>$${finalPrice.toFixed(2)} MXN</b></div>`;
+      breakdown.className='price-breakdown show';
+      updateSendButtonState();
+    }
+
+    async function updateQuote() {
+      updateCoords();
+      if(routeLine){map.removeLayer(routeLine);routeLine=null;}
+      clearQuote();
+      const requestId=++routeRequestId;
+      if(!pickupPoint||!dropoffPoint) {
+        if(pickupPoint&&!dropoffPoint) showAlert('Ahora marca o escribe el punto de entrega.','ok');
+        return;
+      }
+      showAlert('Calculando ruta y cotización…','warning');
+      routeLine=L.polyline([[pickupPoint.lat,pickupPoint.lng],[dropoffPoint.lat,dropoffPoint.lng]],{color:'#64748b',weight:3,dashArray:'6,6'}).addTo(map);
+      try {
+        const route=await getRoadRoute(pickupPoint,dropoffPoint);
+        if(requestId!==routeRequestId) return;
+        if(routeLine) map.removeLayer(routeLine);
+        routeLine=L.polyline(route.geometry,{color:'#16a34a',weight:5}).addTo(map);
+        renderQuote(route.km,'road',route.durationSec);
+        showAlert('Ruta vial calculada. Revisa los datos y confirma las casillas antes de solicitar.','ok');
+      } catch(err) {
+        if(requestId!==routeRequestId) return;
+        if(routeLine){map.removeLayer(routeLine);routeLine=null;}
+        routeLine=L.polyline([[pickupPoint.lat,pickupPoint.lng],[dropoffPoint.lat,dropoffPoint.lng]],{color:"#d97706",weight:3,dashArray:"6,6"}).addTo(map);
+        const approxKm=calculateDistanceKm(pickupPoint,dropoffPoint)*FACTOR_RUTA;
+        renderQuote(approxKm,'approx');
+        showAlert('No se pudo calcular la ruta vial. Se muestra una estimación aproximada; confirma antes de solicitar.','warning');
+      }
+    }
+
+    function sendOrder() {
+      const name=document.getElementById('clientName').value.trim();
+      const isParcel=serviceType==='Paquetería';
+      const senderPhone=isParcel?normalizePhoneDigits(document.getElementById('senderPhone').value):'';
+      const recipientPhone=normalizePhoneDigits(document.getElementById('recipientPhone').value);
+      const pickupRef=document.getElementById('pickupRef').value.trim();
+      const dropoffRef=document.getElementById('dropoffRef').value.trim();
+      const notes=document.getElementById('packageNotes').value.trim();
+      const cashChange='';
+      const storeConfirmed=Boolean(document.getElementById('confirmStoreReadyCheck')?.checked);
+      const isTransfer=paymentMethod==='Tarjeta / Transferencia';
+
+      if(courierAvailability.status==='offline') { alert('El repartidor no está disponible por el momento.'); return; }
+      if(!pickupPoint||!dropoffPoint||!currentQuote) { alert('Selecciona o escribe los dos puntos y espera a que se calcule la cotización.'); return; }
+      if(!storeConfirmed) {
+        alert(serviceType === 'Comida'
+          ? 'Debes confirmar que el pedido ya está apartado o pagado en el negocio antes de solicitar por WhatsApp.'
+          : 'Debes confirmar que la paquetería está lista para recolectar y no contiene artículos prohibidos o peligrosos.');
+        document.getElementById('confirmStoreReadyCheck').focus();
+        return;
+      }
+      if(name.length<2) { alert('Escribe tu nombre (al menos 2 caracteres).'); document.getElementById('clientName').focus(); return; }
+      if(isParcel && !isValidPhone10(senderPhone)) { alert('En paquetería es obligatorio ingresar el teléfono del remitente a 10 dígitos.'); document.getElementById('senderPhone').focus(); return; }
+      if(!isValidPhone10(recipientPhone)) { alert('Es obligatorio ingresar el teléfono del destinatario a 10 dígitos.'); document.getElementById('recipientPhone').focus(); return; }
+      if(pickupRef.length<5) { alert('Completa la dirección de recolección.'); document.getElementById('pickupRef').focus(); return; }
+      if(dropoffRef.length<5) { alert('Completa la dirección de entrega.'); document.getElementById('dropoffRef').focus(); return; }
+      if(!/^52\d{10}$/.test(businessSettings.whatsapp)) { alert('El número de WhatsApp configurado no parece válido. Revisa el código de país y los 10 dígitos.'); return; }
+
+      const pickupMap=`https://www.google.com/maps?q=${pickupPoint.lat},${pickupPoint.lng}`;
+      const dropoffMap=`https://www.google.com/maps?q=${dropoffPoint.lat},${dropoffPoint.lng}`;
+      const distanceDescription=currentQuote.mode==='approx'?'Distancia aproximada':'Distancia por ruta vial';
+      const serviceIcon=serviceType==='Comida'?'🍽️':'📦';
+      const paymentIcon=paymentMethod==='Efectivo'?'💵':'💳';
+      const phonesWaLines=isParcel
+        ? `📞 *Tel. remitente:* ${senderPhone}
+📞 *Tel. destinatario:* ${recipientPhone}
+`
+        : `📞 *Tel. destinatario:* ${recipientPhone}
+`;
+      const confirmWaLine=serviceType==='Comida'
+        ? '🏪 *Pedido en comercio:* Confirmado (apartado/pagado, solo recolectar y entregar)'
+        : '📦 *Paquetería:* Confirmada (lista para recolectar, sin artículos prohibidos/peligrosos)';
+      const paymentLine=paymentMethod==='Efectivo'
+        ? `${paymentIcon} *Pago del envío:* Efectivo${cashChange?` (Paga con: ${cashChange})`:''}`
+        : `${paymentIcon} *Pago del envío:* Tarjeta / Transferencia (Confirmado: envía comprobante previo antes de iniciar el envío)`;
+      const msg=
+        `🛵 *NUEVO PEDIDO DE ENVÍO*
+
+`+
+        `👤 *Cliente:* ${name}
+`+
+        phonesWaLines+
+        `${serviceIcon} *Tipo de pedido:* ${serviceType}
+`+
+        `💰 *Tarifa cotizada:* $${currentQuote.finalPrice} MXN
+`+
+        `${paymentLine}
+`+
+        `${confirmWaLine}
+`+
+        `📏 *${distanceDescription}:* ${currentQuote.km.toFixed(2)} km
+`+`⏱️ *Tiempo estimado:* ~${currentQuote.etaMin} min
+
+`+
+        `📍 *Recoger en:* ${pickupRef}
+`+
+        `🗺️ Ubicación: ${pickupMap}
+
+`+
+        `🏁 *Entregar en:* ${dropoffRef}
+`+
+        `🗺️ Ubicación: ${dropoffMap}
+
+`+
+        `📝 *Detalle:* ${notes||'Sin notas adicionales'}`;
+      const order={id:`${businessId}-${Date.now()}`,createdAt:new Date().toISOString(),businessId,client:name,senderPhone,recipientPhone,serviceType,paymentMethod,cashChange,pickup:pickupRef,dropoff:dropoffRef,notes,km:currentQuote.km,quote:currentQuote.finalPrice,mode:currentQuote.mode,storeReadyConfirmed:true,transferConfirmed:isTransfer,pickupPoint:{...pickupPoint},dropoffPoint:{...dropoffPoint},status:"Pendiente"};
+      orders.unshift(order);saveOrders();renderOrders();
+      const whatsappUrl=`https://wa.me/${businessSettings.whatsapp}?text=${encodeURIComponent(msg)}`;
+      window.location.href=whatsappUrl;
+    }
+
+    function resetPoints() {
+      routeRequestId++;
+      Object.keys(geocodeRequestIds).forEach(key=>{
+        geocodeRequestIds[key]++;
+        if (forwardSearchTimers[key]) clearTimeout(forwardSearchTimers[key]);
+      });
+      dropoffPoint=null; currentQuote=null;
+      if(dropoffMarker){map.removeLayer(dropoffMarker);dropoffMarker=null;}
+      if(routeLine){map.removeLayer(routeLine);routeLine=null;}
+      ['senderPhone','recipientPhone','dropoffRef','packageNotes'].forEach(id=>{
+        const el=document.getElementById(id);
+        if(el) el.value='';
+      });
+      document.getElementById('confirmStoreReadyCheck').checked=false;
+      setServiceType('Comida');
+      setPaymentMethod('Efectivo');
+      manuallyEdited.dropoffRef=false;
+      hideAlert();
+      clearQuote();
+      if(pickupPoint){
+        setMode('dropoff');
+        showAlert('Origen del negocio conservado. Marca o escribe el destino del siguiente cliente.','ok');
+      } else {
+        setMode('pickup');
+      }
+      updateCoords();
+      updateSavedOriginBanner();
+    }
+
+    function storageKey(suffix){return `courier_${businessId}_${suffix}`;}
+    function loadBusinessSettings(){
+      const raw=localStorage.getItem(storageKey("settings"));
+      try{businessSettings=raw?{...DEFAULT_SETTINGS,...JSON.parse(raw)}:{...DEFAULT_SETTINGS};}catch(e){businessSettings={...DEFAULT_SETTINGS};}
+      document.getElementById("businessName").value=businessSettings.name;
+      document.getElementById("businessWhatsApp").value=businessSettings.whatsapp;
+      document.getElementById("baseRate").value=businessSettings.base;
+      document.getElementById("perKmRate").value=businessSettings.perKm;
+      document.getElementById("minimumRate").value=businessSettings.minimum;
+      document.getElementById("routingEndpointInput").value=businessSettings.routingEndpoint;
+      document.getElementById("geocodingEndpointInput").value=businessSettings.geocodingEndpoint;
+      ROUTING_ENDPOINT=businessSettings.routingEndpoint;GEOCODING_ENDPOINT=businessSettings.geocodingEndpoint;
+      document.getElementById("businessTitle").textContent="🛵 "+businessSettings.name;
+    }
+    function changeBusinessId(){
+      const id=document.getElementById("businessId").value.trim().toLowerCase().replace(/[^a-z0-9-_]/g,"");
+      if(!id){document.getElementById("businessId").value=businessId;return;}
+      businessId=id;loadSavedCoverage();loadBusinessSettings();loadCourierAvailability();loadOrders();renderOrders();clearQuote();updateCoords();
+      if(coverageLayer&&map){map.removeLayer(coverageLayer);coverageLayer=L.polygon(TAMPICO_MADERO_POLYGON,{color:"#0284c7",fillColor:"#38bdf8",fillOpacity:.15,weight:2}).addTo(map);}
+      showAlert(`Espacio local cambiado a “${businessId}”. Datos separados por identificador, en este navegador.`,"warning");
+    }
+    function saveBusinessSettings(){
+      const name=document.getElementById("businessName").value.trim()||DEFAULT_SETTINGS.name;
+      const whatsapp=document.getElementById("businessWhatsApp").value.trim();
+      const base=Number(document.getElementById("baseRate").value),perKm=Number(document.getElementById("perKmRate").value),minimum=Number(document.getElementById("minimumRate").value);
+      const routingEndpoint=document.getElementById("routingEndpointInput").value.trim();
+      const geocodingEndpoint=document.getElementById("geocodingEndpointInput").value.trim();
+      if(!/^52\d{10}$/.test(whatsapp)){alert("WhatsApp debe tener 52 más los 10 dígitos nacionales.");return;}
+      if([base,perKm,minimum].some(v=>!Number.isFinite(v)||v<0)){alert("Las tarifas deben ser números válidos y no negativos.");return;}
+      if(!/^https:\/\//i.test(routingEndpoint)||!/^https:\/\//i.test(geocodingEndpoint)){alert("Los endpoints deben ser URLs HTTPS válidas.");return;}
+      businessSettings={name,whatsapp,base,perKm,minimum,routingEndpoint,geocodingEndpoint};ROUTING_ENDPOINT=routingEndpoint;GEOCODING_ENDPOINT=geocodingEndpoint;localStorage.setItem(storageKey("settings"),JSON.stringify(businessSettings));
+      document.getElementById("businessTitle").textContent="🛵 "+name;if(pickupPoint&&dropoffPoint)updateQuote();showAlert("Configuración guardada en este dispositivo.","ok");
+    }
+    function loadOrders(){try{orders=JSON.parse(localStorage.getItem(storageKey("orders"))||"[]");if(!Array.isArray(orders))orders=[];}catch(e){orders=[];}}
+    function saveOrders(){localStorage.setItem(storageKey("orders"),JSON.stringify(orders));}
+    function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+    function renderOrders(){
+      const box=document.getElementById("ordersHistory");if(!orders.length){box.innerHTML='<p class="small-note">No hay pedidos registrados.</p>';return;}
+      const states=["Pendiente","Confirmado","Recogido","Entregado","Cancelado"];
+      box.innerHTML=orders.map(o=>{
+        const phonesText=[
+          o.senderPhone?`Remitente: ${escapeHtml(o.senderPhone)}`:'',
+          o.recipientPhone?`Destinatario: ${escapeHtml(o.recipientPhone)}`:''
+        ].filter(Boolean).join(' · ');
+        return `<article class="order-item"><h3>Folio ${escapeHtml(o.id)}</h3><span class="status-pill">${escapeHtml(o.status)}</span><p><b>${escapeHtml(o.client)}</b> · ${escapeHtml(o.serviceType||"Envío")} · ${escapeHtml(o.paymentMethod||"No especificado")}${o.cashChange?` (${escapeHtml(o.cashChange)})`:""} · $${Number(o.quote).toFixed(2)} MXN · ${Number(o.km).toFixed(2)} km${o.mode==="approx"?" aprox.":""}</p>${phonesText?`<p>${phonesText}</p>`:""}<p>Recolección: ${escapeHtml(o.pickup)}</p><p>Entrega: ${escapeHtml(o.dropoff)}</p><p>${new Date(o.createdAt).toLocaleString("es-MX")}</p><select aria-label="Estado del pedido" onchange="changeOrderStatus('${String(o.id).replace(/'/g,"")} ',this.value)">${states.map(s=>`<option ${o.status===s?"selected":""}>${s}</option>`).join("")}</select><button class="danger-btn" type="button" onclick="confirmDeleteOrder('${String(o.id).replace(/'/g,"")}')">Eliminar pedido</button></article>`;
+      }).join("");
+    }
+    function changeOrderStatus(id,status){if(!["Pendiente","Confirmado","Recogido","Entregado","Cancelado"].includes(status))return;const order=orders.find(o=>o.id===id.trim());if(!order)return;if(status==="Cancelado"){openConfirm("Cancelar pedido","¿Confirmas cancelar este pedido?",()=>{order.status=status;saveOrders();renderOrders();});return;}order.status=status;saveOrders();renderOrders();}
+    let confirmCallback=null;
+    function openConfirm(title,msg,callback){document.getElementById("confirmTitle").textContent=title;document.getElementById("confirmMessage").textContent=msg;confirmCallback=callback;document.getElementById("confirmActionBtn").onclick=()=>{const fn=confirmCallback;closeConfirm();if(fn)fn();};document.getElementById("confirmModal").classList.add("open");}
+    function closeConfirm(){document.getElementById("confirmModal").classList.remove("open");confirmCallback=null;}
+    function toggleAdmin(force){
+      const panel=document.getElementById("adminPanel");
+      const ordersPanel=document.getElementById("adminOrdersPanel");
+      const opening=force===true||(force!==false&&panel.style.display==="none");
+      if(opening&&panel.style.display==="none"){
+        const pin=prompt("Acceso de administración. Introduce el PIN:");
+        if(pin!=="1977"){if(pin!==null)alert("PIN incorrecto.");return;}
+      }
+      panel.style.display=opening?"block":"none";
+      ordersPanel.style.display=opening?"block":"none";
+      if(opening)panel.scrollIntoView({behavior:"smooth",block:"start"});
+    }
+    function requestReset(){openConfirm("Nuevo pedido","Se limpiarán los datos del cliente y destino actual, conservando el origen guardado del negocio. ¿Continuar?",resetPoints);}
+    function confirmDeleteOrder(id){openConfirm("Eliminar pedido","Se eliminará este pedido del historial local. ¿Confirmas?",()=>{orders=orders.filter(o=>o.id!==id);saveOrders();renderOrders();});}
+    function confirmClearOrders(){if(!orders.length){alert("No hay pedidos para borrar.");return;}openConfirm("Borrar historial","Se borrarán todos los pedidos de este negocio guardados localmente. ¿Confirmas?",()=>{orders=[];saveOrders();renderOrders();});}
+    function toggleCoverageEditor(){const el=document.getElementById("coverageEditor");el.classList.toggle("show");document.getElementById("coverageJson").value=JSON.stringify(TAMPICO_MADERO_POLYGON,null,2);}
+    function loadSavedCoverage(){TAMPICO_MADERO_POLYGON.splice(0,TAMPICO_MADERO_POLYGON.length,...DEFAULT_COVERAGE);const raw=localStorage.getItem(storageKey("coverage"));if(!raw)return;try{const arr=JSON.parse(raw);if(Array.isArray(arr)&&arr.length>=4&&arr.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)))TAMPICO_MADERO_POLYGON.splice(0,TAMPICO_MADERO_POLYGON.length,...arr);}catch(e){}}
+    function saveCoveragePolygon(){let p;try{p=JSON.parse(document.getElementById("coverageJson").value);}catch(e){alert("JSON inválido.");return;}if(!Array.isArray(p)||p.length<4||p.some(x=>!Array.isArray(x)||x.length!==2||!x.every(Number.isFinite))){alert("Se requieren al menos cuatro pares numéricos [latitud,longitud].");return;}if(!confirm("¿Confirmas que verificaste este polígono geográficamente y sus límites reales?"))return;TAMPICO_MADERO_POLYGON.splice(0,TAMPICO_MADERO_POLYGON.length,...p);localStorage.setItem(storageKey("coverage"),JSON.stringify(p));if(coverageLayer)map.removeLayer(coverageLayer);coverageLayer=L.polygon(TAMPICO_MADERO_POLYGON,{color:"#0284c7",fillColor:"#38bdf8",fillOpacity:.15,weight:2}).addTo(map);showAlert("Cobertura modificada localmente. Confirma visualmente el mapa antes de usarla.","warning");}
+    function initBusinessUi(){
+      document.getElementById("businessId").value=businessId;
+      document.getElementById("businessId").addEventListener("change",changeBusinessId);
+      loadSavedCoverage();loadBusinessSettings();loadCourierAvailability();loadOrders();renderOrders();
+      ["pickupRef","dropoffRef"].forEach(id=>{
+        const el=document.getElementById(id);
+        el.addEventListener("input",()=>{
+          manuallyEdited[id]=true;
+          if(id==='pickupRef') saveBusinessOriginProfile();
+          updateSendButtonState();
+          scheduleTypedAddressGeocode(id,750);
+        });
+        el.addEventListener("change",()=>geocodeTypedAddress(id));
+      });
+      setServiceType('Comida');setPaymentMethod('Efectivo');updateSendButtonState();
+    }
+
+    window.addEventListener('DOMContentLoaded',()=>{initBusinessUi();initMap();loadBusinessOriginProfile();});
+  </script>
+</body>
+</html>
