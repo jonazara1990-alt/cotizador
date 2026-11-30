@@ -183,6 +183,52 @@
     input:focus,textarea:focus,select.admin-select:focus { outline:2px solid #bae6fd; border-color:var(--primary); }
     .phone-fields-box { background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:10px 12px 2px; margin-bottom:10px; }
 
+    .saved-origin-box {
+      display:flex;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:space-between;
+      gap:8px;
+      background:#f0f9ff;
+      border:1.5px solid #bae6fd;
+      border-radius:10px;
+      padding:9px 11px;
+      margin-bottom:10px;
+      font-size:.82rem;
+      color:#0c4a6e;
+    }
+    .saved-origin-box button {
+      border:1px solid #0284c7;
+      background:#ffffff;
+      color:#0369a1;
+      font-weight:700;
+      font-size:.78rem;
+      padding:5px 9px;
+      border-radius:7px;
+      cursor:pointer;
+    }
+    .saved-origin-box button:hover { background:#e0f2fe; }
+    .quick-status-row {
+      display:grid;
+      grid-template-columns:repeat(3,1fr);
+      gap:6px;
+      margin-top:8px;
+    }
+    .quick-status-btn {
+      padding:7px 6px;
+      border-radius:8px;
+      border:1.5px solid rgba(255,255,255,.32);
+      background:rgba(15,23,42,.35);
+      color:#f8fafc;
+      font-size:.76rem;
+      font-weight:700;
+      cursor:pointer;
+    }
+    .quick-status-btn.active {
+      background:#ffffff;
+      color:#0f172a;
+      border-color:#ffffff;
+    }
     .store-confirm-box {
       background:#fefce8;
       border:1.5px solid #fde047;
@@ -262,6 +308,11 @@
       </div>
       <h1 id="businessTitle">🛵 Envíos Express Tampico y Madero</h1>
       <p id="businessSubtitle">Cotiza tu envío al instante, marca recolección y entrega en el mapa o escribe la dirección y confirma por WhatsApp.</p>
+      <div class="quick-status-row" role="group" aria-label="Disponibilidad del repartidor">
+        <button type="button" id="qStatusAvailable" class="quick-status-btn active" onclick="quickSetAvailability('available')">🟢 Disponible</button>
+        <button type="button" id="qStatusBusy" class="quick-status-btn" onclick="quickSetAvailability('busy')">🟡 Ocupado</button>
+        <button type="button" id="qStatusOffline" class="quick-status-btn" onclick="quickSetAvailability('offline')">🔴 No disp.</button>
+      </div>
     </header>
 
     <div id="availabilityBanner" class="availability-banner" role="status" aria-live="polite"></div>
@@ -296,19 +347,24 @@
       </div>
     </div>
 
-    <!-- SECCIÓN 1: MAPA Y COBERTURA -->
+    <!-- SECCIÓN 1: MAPA Y PUNTOS -->
     <section class="section-card" aria-labelledby="secMapTitle">
-      <span class="section-kicker">Sección 1</span>
-      <h2 id="secMapTitle" class="section-heading">Mapa y puntos de cobertura</h2>
+      <span class="section-kicker">Paso 1</span>
+      <h2 id="secMapTitle" class="section-heading">Origen del negocio y destino del cliente</h2>
+
+      <div id="savedOriginBox" class="saved-origin-box">
+        <span id="savedOriginText">🏪 <b>Origen del negocio:</b> Sin guardar (se guardará automáticamente al marcar recolección).</span>
+        <button type="button" onclick="editBusinessOrigin()">Cambiar origen</button>
+      </div>
 
       <div id="map"></div>
 
       <div class="mode-btns">
         <button type="button" id="btnPickup" class="mode-btn active-pickup" onclick="setMode('pickup')">
-          📍 1. Punto Recolección
+          📍 1. Negocio (Recoger)
         </button>
         <button type="button" id="btnDropoff" class="mode-btn" onclick="setMode('dropoff')">
-          🏁 2. Punto Entrega
+          🏁 2. Cliente (Entregar)
         </button>
       </div>
 
@@ -324,20 +380,10 @@
       <div id="zoneAlert" class="alert" role="status" aria-live="polite"></div>
     </section>
 
-    <!-- SECCIÓN 2: TIPO DE PEDIDO, TARIFA Y DATOS DEL ENVÍO -->
+    <!-- SECCIÓN 2: COTIZACIÓN Y DATOS RÁPIDOS -->
     <section class="section-card" aria-labelledby="secDetailsTitle">
-      <span class="section-kicker">Sección 2</span>
-      <h2 id="secDetailsTitle" class="section-heading">Tipo de pedido, cotización y datos</h2>
-
-      <span class="field-label">¿Qué tipo de pedido vas a enviar?</span>
-      <div class="choice-grid" role="group" aria-label="Tipo de pedido">
-        <button type="button" id="btnTypeFood" class="choice-btn active-service" onclick="setServiceType('Comida')">
-          🍽️ Comida
-        </button>
-        <button type="button" id="btnTypeParcel" class="choice-btn" onclick="setServiceType('Paquetería')">
-          📦 Paquetería
-        </button>
-      </div>
+      <span class="section-kicker">Paso 2</span>
+      <h2 id="secDetailsTitle" class="section-heading">Cotización y datos del envío</h2>
 
       <div class="price-banner">
         <div>
@@ -349,67 +395,69 @@
       </div>
       <div id="priceBreakdown" class="price-breakdown"></div>
 
-      <input type="text" id="clientName" placeholder="Tu nombre" autocomplete="name" maxlength="80" oninput="updateSendButtonState()" required />
+      <span class="field-label">Tipo de envío</span>
+      <div class="choice-grid" role="group" aria-label="Tipo de pedido">
+        <button type="button" id="btnTypeFood" class="choice-btn active-service" onclick="setServiceType('Comida')">
+          🍽️ Comida
+        </button>
+        <button type="button" id="btnTypeParcel" class="choice-btn" onclick="setServiceType('Paquetería')">
+          📦 Paquetería
+        </button>
+      </div>
+
+      <input type="text" id="clientName" placeholder="Nombre del negocio o quien solicita" autocomplete="name" maxlength="80" oninput="saveBusinessOriginProfile(); updateSendButtonState()" required />
 
       <div id="phoneFieldsBox" class="phone-fields-box">
         <div id="senderPhoneWrap" style="display:none;">
-          <label class="field-label" for="senderPhone">Teléfono del remitente (obligatorio en paquetería)</label>
+          <label class="field-label" for="senderPhone">Teléfono del remitente (10 dígitos)</label>
           <input type="tel" id="senderPhone" placeholder="10 dígitos del remitente (ej. 8331234567)" inputmode="numeric" maxlength="15" oninput="updateSendButtonState()" />
         </div>
         <div id="recipientPhoneWrap">
-          <label class="field-label" id="recipientPhoneLabel" for="recipientPhone">Teléfono del destinatario (obligatorio)</label>
-          <input type="tel" id="recipientPhone" placeholder="10 dígitos del destinatario (ej. 8331234567)" inputmode="numeric" maxlength="15" oninput="updateSendButtonState()" required />
+          <label class="field-label" id="recipientPhoneLabel" for="recipientPhone">Teléfono del cliente que recibe (10 dígitos)</label>
+          <input type="tel" id="recipientPhone" placeholder="10 dígitos del cliente (ej. 8331234567)" inputmode="numeric" maxlength="15" oninput="updateSendButtonState()" required />
         </div>
       </div>
 
-      <input type="text" id="pickupRef" placeholder="Escribe o toca el mapa: calle, número y colonia de recolección" maxlength="220" required />
-      <input type="text" id="dropoffRef" placeholder="Escribe o toca el mapa: calle, número y colonia de entrega" maxlength="220" required />
-      <textarea id="packageNotes" rows="2" placeholder="Detalle del pedido de comida (ej. Restaurante, número de orden o indicaciones)" maxlength="500"></textarea>
+      <input type="text" id="pickupRef" placeholder="1. Dirección de recolección (negocio)" maxlength="220" required />
+      <input type="text" id="dropoffRef" placeholder="2. Dirección de entrega (cliente)" maxlength="220" required />
+      <textarea id="packageNotes" rows="2" placeholder="Orden, referencias de fachada o cambio requerido (opcional)" maxlength="500"></textarea>
 
-      <p class="hint">Si escribes una dirección, se buscará en el mapa automáticamente; si tocas el mapa, se rellenará la dirección. Confirma siempre que el pin esté en el punto exacto.</p>
+      <p class="hint">El nombre y origen del negocio se quedan guardados en este teléfono para el siguiente pedido; solo cambia el destino del cliente.</p>
     </section>
 
-    <!-- SECCIÓN 3: PAGO DEL ENVÍO, CONFIRMACIÓN Y ENVÍO POR WHATSAPP -->
+    <!-- SECCIÓN 3: PAGO DEL ENVÍO Y ENVÍO POR WHATSAPP -->
     <section class="section-card" aria-labelledby="secConfirmTitle">
-      <span class="section-kicker">Sección 3</span>
-      <h2 id="secConfirmTitle" class="section-heading">Pago del envío y confirmación</h2>
+      <span class="section-kicker">Paso 3</span>
+      <h2 id="secConfirmTitle" class="section-heading">Pago del envío y solicitud</h2>
 
       <div class="choice-grid" role="group" aria-label="Método de pago del envío">
         <button type="button" id="btnPayCash" class="choice-btn active-payment" onclick="setPaymentMethod('Efectivo')">
-          💵 Efectivo
+          💵 Efectivo al entregar
         </button>
         <button type="button" id="btnPayTransfer" class="choice-btn" onclick="setPaymentMethod('Tarjeta / Transferencia')">
-          💳 Tarjeta / Transferencia
+          💳 Transferencia previa
         </button>
-      </div>
-
-      <div id="cashAmountWrap">
-        <input type="text" id="cashChangeInput" placeholder="¿Con cuánto pagas? (ej. $100, $200 o cambio exacto)" maxlength="80" />
       </div>
 
       <p class="payment-subnote" id="paymentSubnote">
-        * El pago del envío se liquida al momento de la entrega (o previo por transferencia).
+        * El envío se liquida en efectivo al entregar (o previo por transferencia enviando comprobante por WhatsApp).
       </p>
 
       <div class="store-confirm-box">
         <label class="store-confirm-row" for="confirmStoreReadyCheck">
           <input type="checkbox" id="confirmStoreReadyCheck" onchange="updateSendButtonState()" />
-          <span id="confirmStoreReadyText"><b>Confirmo que mi pedido ya está apartado o pagado en el comercio</b> (el repartidor solo acude a recolectar y entregar).</span>
-        </label>
-        <label class="store-confirm-row" id="confirmTransferRow" for="confirmTransferCheck" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed #eab308;">
-          <input type="checkbox" id="confirmTransferCheck" onchange="updateSendButtonState()" />
-          <span><b>Confirmo que realizaré primero el pago del envío por transferencia</b> y enviaré el comprobante por WhatsApp antes de iniciar el envío.</span>
+          <span id="confirmStoreReadyText"><b>Confirmo que el pedido ya está apartado o pagado en el negocio</b> (el repartidor solo recolecta y entrega).</span>
         </label>
       </div>
 
       <div class="address-policy-box">
-        <b>Cambio de dirección:</b> Verifica bien recolección, entrega y fachada. Antes de salir se ajusta sin costo; si ya voy en camino o en sitio, cualquier cambio se recotiza por WhatsApp antes de avanzar.
+        <b>Cambio de dirección:</b> Verifica bien recolección y entrega antes de solicitar. Si ya voy en camino o en sitio, cualquier cambio se recotiza por WhatsApp antes de avanzar.
       </div>
 
       <button type="button" id="sendBtn" class="btn-order" onclick="sendOrder()" disabled>
         Solicitar Envío por WhatsApp
       </button>
-      <button type="button" class="btn-reset" onclick="requestReset()">Limpiar puntos del mapa</button>
+      <button type="button" class="btn-reset" onclick="requestReset()">Nuevo pedido (conservar origen del negocio)</button>
     </section>
 
     <div id="adminOrdersPanel" class="admin-panel" style="display:none"><div class="section-card orders-card"><h2 class="section-title">Historial local de pedidos</h2><p class="small-note">Pedidos registrados en este dispositivo solamente. No sincroniza ni confirma que el cliente haya enviado el WhatsApp.</p><div id="ordersHistory"></div><button type="button" class="danger-btn" onclick="confirmClearOrders()">Borrar todo el historial</button></div><button type="button" class="secondary-btn" onclick="toggleAdmin(false)">Cerrar administración</button></div>
@@ -459,17 +507,24 @@
       banner.className = 'availability-banner';
       banner.textContent = '';
 
+      const qAvail = document.getElementById('qStatusAvailable');
+      const qBusy = document.getElementById('qStatusBusy');
+      const qOff = document.getElementById('qStatusOffline');
+      if (qAvail) qAvail.className = status === 'available' ? 'quick-status-btn active' : 'quick-status-btn';
+      if (qBusy) qBusy.className = status === 'busy' ? 'quick-status-btn active' : 'quick-status-btn';
+      if (qOff) qOff.className = status === 'offline' ? 'quick-status-btn active' : 'quick-status-btn';
+
       if (status === 'busy') {
         badge.classList.add('busy');
-        badge.textContent = '🟡 En entrega / ocupado';
+        badge.textContent = '🟡 Repartidor ocupado (en entrega)';
         banner.classList.add('busy');
         banner.textContent = note
-          ? `Repartidor en entrega actualmente: ${note}`
-          : 'Repartidor en entrega actualmente. Puedes cotizar y enviar tu solicitud; se atenderá en cuanto quede libre.';
+          ? `Repartidor ocupado actualmente: ${note}`
+          : 'Repartidor ocupado en entrega actualmente. Puedes cotizar y enviar tu solicitud; se atenderá en cuanto quede libre.';
         sendBtn.textContent = 'Solicitar Envío por WhatsApp';
       } else if (status === 'offline') {
         badge.classList.add('offline');
-        badge.textContent = '🔴 No disponible';
+        badge.textContent = '🔴 Repartidor no disponible';
         banner.classList.add('offline');
         banner.textContent = note
           ? `Servicio pausado temporalmente: ${note}`
@@ -487,6 +542,13 @@
         sendBtn.textContent = 'Solicitar Envío por WhatsApp';
       }
       updateSendButtonState();
+    }
+
+    function quickSetAvailability(status) {
+      if (!['available', 'busy', 'offline'].includes(status)) return;
+      const sel = document.getElementById('courierStatusSelect');
+      if (sel) sel.value = status;
+      saveCourierAvailability(true);
     }
 
     function loadCourierAvailability() {
@@ -575,23 +637,17 @@
       paymentMethod = method;
       document.getElementById('btnPayCash').className = method === 'Efectivo' ? 'choice-btn active-payment' : 'choice-btn';
       document.getElementById('btnPayTransfer').className = method === 'Tarjeta / Transferencia' ? 'choice-btn active-payment' : 'choice-btn';
-      const cashWrap = document.getElementById('cashAmountWrap');
-      const transferRow = document.getElementById('confirmTransferRow');
-      const transferCheck = document.getElementById('confirmTransferCheck');
-      const isTransfer = method === 'Tarjeta / Transferencia';
-      cashWrap.style.display = isTransfer ? 'none' : 'block';
-      if (transferRow) transferRow.style.display = isTransfer ? 'flex' : 'none';
-      if (transferCheck) transferCheck.checked = false;
-      if (isTransfer) {
-        document.getElementById('cashChangeInput').value = '';
+      const subnote = document.getElementById('paymentSubnote');
+      if (subnote) {
+        subnote.textContent = method === 'Tarjeta / Transferencia'
+          ? '* En transferencia, envía el comprobante por WhatsApp antes de iniciar la recolección.'
+          : '* El envío se liquida en efectivo al entregar (anota en detalle si requieres cambio).';
       }
       updateSendButtonState();
     }
 
     function updateSendButtonState() {
       const storeConfirmed = Boolean(document.getElementById('confirmStoreReadyCheck')?.checked);
-      const isTransfer = paymentMethod === 'Tarjeta / Transferencia';
-      const transferConfirmed = !isTransfer || Boolean(document.getElementById('confirmTransferCheck')?.checked);
       const hasQuote = Boolean(pickupPoint && dropoffPoint && currentQuote);
       const nameOk = (document.getElementById('clientName')?.value.trim().length || 0) >= 2;
       const isParcel = serviceType === 'Paquetería';
@@ -601,10 +657,71 @@
       const dropoffOk = (document.getElementById('dropoffRef')?.value.trim().length || 0) >= 5;
       const isOnline = courierAvailability.status !== 'offline';
       document.getElementById('sendBtn').disabled = !(
-        hasQuote && storeConfirmed && transferConfirmed &&
+        hasQuote && storeConfirmed &&
         nameOk && senderPhoneOk && recipientPhoneOk &&
         pickupOk && dropoffOk && isOnline
       );
+    }
+
+    function updateSavedOriginBanner() {
+      const boxText = document.getElementById('savedOriginText');
+      if (!boxText) return;
+      const bizName = (document.getElementById('clientName')?.value || '').trim();
+      const pickupAddr = (document.getElementById('pickupRef')?.value || '').trim();
+      if (pickupPoint && pickupAddr && !pickupAddr.startsWith('Buscando dirección')) {
+        const label = bizName ? `${escapeHtml(bizName)} — ${escapeHtml(pickupAddr)}` : escapeHtml(pickupAddr);
+        boxText.innerHTML = `🏪 <b>Origen guardado:</b> ${label}`;
+      } else {
+        boxText.innerHTML = '🏪 <b>Origen del negocio:</b> Sin guardar (se guardará automáticamente al marcar recolección).';
+      }
+    }
+
+    function saveBusinessOriginProfile() {
+      const bizName = (document.getElementById('clientName')?.value || '').trim();
+      const pickupAddr = (document.getElementById('pickupRef')?.value || '').trim();
+      if (!pickupPoint || !pickupAddr || pickupAddr.startsWith('Buscando dirección')) {
+        updateSavedOriginBanner();
+        return;
+      }
+      const profile = {
+        name: bizName,
+        pickupRef: pickupAddr,
+        pickupPoint: { lat: pickupPoint.lat, lng: pickupPoint.lng }
+      };
+      localStorage.setItem(storageKey('business_origin'), JSON.stringify(profile));
+      updateSavedOriginBanner();
+    }
+
+    function loadBusinessOriginProfile() {
+      const raw = localStorage.getItem(storageKey('business_origin'));
+      if (!raw) {
+        updateSavedOriginBanner();
+        return;
+      }
+      try {
+        const p = JSON.parse(raw);
+        if (p && p.pickupPoint && Number.isFinite(p.pickupPoint.lat) && Number.isFinite(p.pickupPoint.lng)) {
+          if (p.name && !document.getElementById('clientName').value) {
+            document.getElementById('clientName').value = p.name;
+          }
+          if (p.pickupRef) {
+            document.getElementById('pickupRef').value = p.pickupRef;
+          }
+          placePointOnMap('pickup', p.pickupPoint.lat, p.pickupPoint.lng, { syncAddress: false, panToPoint: true });
+          setMode('dropoff');
+        }
+      } catch (e) {}
+      updateSavedOriginBanner();
+    }
+
+    function editBusinessOrigin() {
+      setMode('pickup');
+      const pickupInput = document.getElementById('pickupRef');
+      if (pickupInput) {
+        pickupInput.focus();
+        pickupInput.select();
+      }
+      showAlert('Toca el mapa o escribe la nueva dirección de recolección del negocio.', 'ok');
     }
 
     function useCurrentLocationForActivePoint() {
@@ -669,6 +786,7 @@
         if (pickupMarker) map.removeLayer(pickupMarker);
         pickupMarker = L.marker([lat, lng]).addTo(map).bindPopup(popupLabel).openPopup();
         if (syncAddress) fillAddressFromCoords(lat, lng, inputId);
+        else saveBusinessOriginProfile();
       } else {
         dropoffPoint = { lat, lng };
         if (dropoffMarker) map.removeLayer(dropoffMarker);
@@ -748,6 +866,7 @@
         const data=await response.json();
         if(requestId!==geocodeRequestIds[inputId] || manuallyEdited[inputId]) return;
         input.value=formatNominatimAddress(data,lat,lng);
+        if(inputId==='pickupRef') saveBusinessOriginProfile();
         updateSendButtonState();
       } catch(error) {
         if(requestId!==geocodeRequestIds[inputId] || manuallyEdited[inputId]) return;
@@ -936,23 +1055,17 @@
       const pickupRef=document.getElementById('pickupRef').value.trim();
       const dropoffRef=document.getElementById('dropoffRef').value.trim();
       const notes=document.getElementById('packageNotes').value.trim();
-      const cashChange=document.getElementById('cashChangeInput').value.trim();
+      const cashChange='';
       const storeConfirmed=Boolean(document.getElementById('confirmStoreReadyCheck')?.checked);
       const isTransfer=paymentMethod==='Tarjeta / Transferencia';
-      const transferConfirmed=!isTransfer||Boolean(document.getElementById('confirmTransferCheck')?.checked);
 
       if(courierAvailability.status==='offline') { alert('El repartidor no está disponible por el momento.'); return; }
       if(!pickupPoint||!dropoffPoint||!currentQuote) { alert('Selecciona o escribe los dos puntos y espera a que se calcule la cotización.'); return; }
       if(!storeConfirmed) {
         alert(serviceType === 'Comida'
-          ? 'Debes confirmar que tu pedido ya está apartado o pagado en el comercio antes de solicitar por WhatsApp.'
+          ? 'Debes confirmar que el pedido ya está apartado o pagado en el negocio antes de solicitar por WhatsApp.'
           : 'Debes confirmar que la paquetería está lista para recolectar y no contiene artículos prohibidos o peligrosos.');
         document.getElementById('confirmStoreReadyCheck').focus();
-        return;
-      }
-      if(!transferConfirmed) {
-        alert('Debes confirmar que realizarás primero el pago del envío por transferencia y enviarás el comprobante por WhatsApp antes de iniciar el envío.');
-        document.getElementById('confirmTransferCheck').focus();
         return;
       }
       if(name.length<2) { alert('Escribe tu nombre (al menos 2 caracteres).'); document.getElementById('clientName').focus(); return; }
@@ -1021,21 +1134,27 @@
         geocodeRequestIds[key]++;
         if (forwardSearchTimers[key]) clearTimeout(forwardSearchTimers[key]);
       });
-      pickupPoint=null; dropoffPoint=null; currentQuote=null;
-      if(pickupMarker){map.removeLayer(pickupMarker);pickupMarker=null;}
+      dropoffPoint=null; currentQuote=null;
       if(dropoffMarker){map.removeLayer(dropoffMarker);dropoffMarker=null;}
       if(routeLine){map.removeLayer(routeLine);routeLine=null;}
-      ['clientName','senderPhone','recipientPhone','pickupRef','dropoffRef','packageNotes','cashChangeInput'].forEach(id=>document.getElementById(id).value='');
+      ['senderPhone','recipientPhone','dropoffRef','packageNotes'].forEach(id=>{
+        const el=document.getElementById(id);
+        if(el) el.value='';
+      });
       document.getElementById('confirmStoreReadyCheck').checked=false;
-      const transferChk=document.getElementById('confirmTransferCheck');
-      if(transferChk) transferChk.checked=false;
       setServiceType('Comida');
       setPaymentMethod('Efectivo');
-      manuallyEdited.pickupRef=false;manuallyEdited.dropoffRef=false;
-      setMode('pickup');
+      manuallyEdited.dropoffRef=false;
       hideAlert();
       clearQuote();
+      if(pickupPoint){
+        setMode('dropoff');
+        showAlert('Origen del negocio conservado. Marca o escribe el destino del siguiente cliente.','ok');
+      } else {
+        setMode('pickup');
+      }
       updateCoords();
+      updateSavedOriginBanner();
     }
 
     function storageKey(suffix){return `courier_${businessId}_${suffix}`;}
@@ -1101,7 +1220,7 @@
       ordersPanel.style.display=opening?"block":"none";
       if(opening)panel.scrollIntoView({behavior:"smooth",block:"start"});
     }
-    function requestReset(){openConfirm("Limpiar cotizador","Se borrarán puntos y datos del formulario. El historial de pedidos permanece. ¿Continuar?",resetPoints);}
+    function requestReset(){openConfirm("Nuevo pedido","Se limpiarán los datos del cliente y destino actual, conservando el origen guardado del negocio. ¿Continuar?",resetPoints);}
     function confirmDeleteOrder(id){openConfirm("Eliminar pedido","Se eliminará este pedido del historial local. ¿Confirmas?",()=>{orders=orders.filter(o=>o.id!==id);saveOrders();renderOrders();});}
     function confirmClearOrders(){if(!orders.length){alert("No hay pedidos para borrar.");return;}openConfirm("Borrar historial","Se borrarán todos los pedidos de este negocio guardados localmente. ¿Confirmas?",()=>{orders=[];saveOrders();renderOrders();});}
     function toggleCoverageEditor(){const el=document.getElementById("coverageEditor");el.classList.toggle("show");document.getElementById("coverageJson").value=JSON.stringify(TAMPICO_MADERO_POLYGON,null,2);}
@@ -1115,6 +1234,7 @@
         const el=document.getElementById(id);
         el.addEventListener("input",()=>{
           manuallyEdited[id]=true;
+          if(id==='pickupRef') saveBusinessOriginProfile();
           updateSendButtonState();
           scheduleTypedAddressGeocode(id,750);
         });
@@ -1123,7 +1243,7 @@
       setServiceType('Comida');setPaymentMethod('Efectivo');updateSendButtonState();
     }
 
-    window.addEventListener('DOMContentLoaded',()=>{initBusinessUi();initMap();});
+    window.addEventListener('DOMContentLoaded',()=>{initBusinessUi();initMap();loadBusinessOriginProfile();});
   </script>
 </body>
 </html>
