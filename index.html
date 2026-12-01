@@ -233,13 +233,6 @@
       accent-color:var(--primary);
     }
 
-    .address-candidates { display:none; margin:-5px 0 10px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; overflow:hidden; }
-    .address-candidates.show { display:block; }
-    .address-candidates .candidate-heading { padding:8px 10px; font-size:.78rem; font-weight:700; color:#475569; background:#f1f5f9; }
-    .address-candidates button { display:block; width:100%; text-align:left; padding:10px; border:0; border-top:1px solid #e2e8f0; background:#fff; color:#0f172a; font-size:.84rem; cursor:pointer; }
-    .address-candidates button:hover, .address-candidates button:focus { background:#e0f2fe; outline:2px solid #0284c7; outline-offset:-2px; }
-    .address-candidates .candidate-empty { padding:9px 10px; color:#92400e; font-size:.82rem; }
-
     .address-policy-box {
       background:#f1f5f9;
       border-left:4px solid #0284c7;
@@ -284,7 +277,6 @@
     textarea#coverageJson { font-family:monospace; min-height:130px; }
     @media (max-width:420px) { body{padding:8px}.section-card{padding:11px}#map{height:260px}header.hero-header h1{font-size:1.12rem}input,textarea,select.admin-select,.mode-btn,.choice-btn,.gps-btn{font-size:16px}.two-col{grid-template-columns:1fr}.price-banner{padding:10px}.price-banner strong{font-size:1.2rem} }
   </style>
-<style>.address-search-row{display:flex;gap:8px;align-items:stretch;margin:6px 0 2px}.address-search-row button{flex:0 0 auto;padding:10px 12px}.address-status{font-size:.88rem;padding:7px 10px;margin:3px 0 8px;border-radius:8px;background:#f1f5f9;color:#334155}.address-status.confirmed{background:#dcfce7;color:#166534}.address-status.pending{background:#fef3c7;color:#92400e}.address-status.searching{background:#dbeafe;color:#1e40af}.address-status.failed{background:#ffedd5;color:#9a3412}@media(max-width:420px){.address-search-row{flex-direction:column}.address-search-row button{width:100%}}</style>
 </head>
 <body>
   <div class="container">
@@ -400,14 +392,8 @@
         </div>
       </div>
 
-      <input type="text" id="pickupRef" placeholder="1. Dirección de recolección (negocio)" maxlength="220" required autocomplete="off" />
-      <div class="address-search-row"><button type="button" class="secondary-btn" onclick="searchAddressNow('pickupRef')">Buscar dirección de recolección</button></div>
-      <div id="pickupAddressStatus" class="address-status pending" role="status" aria-live="polite">Pendiente: marca el punto en el mapa o selecciona una sugerencia.</div>
-      <div id="pickupCandidates" class="address-candidates" role="listbox" aria-label="Coincidencias para dirección de recolección"></div>
-      <input type="text" id="dropoffRef" placeholder="2. Dirección de entrega (cliente)" maxlength="220" required autocomplete="off" />
-      <div class="address-search-row"><button type="button" class="secondary-btn" onclick="searchAddressNow('dropoffRef')">Buscar dirección de entrega</button></div>
-      <div id="dropoffAddressStatus" class="address-status pending" role="status" aria-live="polite">Pendiente: marca el punto en el mapa o selecciona una sugerencia.</div>
-      <div id="dropoffCandidates" class="address-candidates" role="listbox" aria-label="Coincidencias para dirección de entrega"></div>
+      <input type="text" id="pickupRef" placeholder="1. Dirección de recolección (negocio)" maxlength="220" required />
+      <input type="text" id="dropoffRef" placeholder="2. Dirección de entrega (cliente)" maxlength="220" required />
       <textarea id="packageNotes" rows="2" placeholder="Orden, referencias de fachada o cambio requerido (opcional)" maxlength="500"></textarea>
 
       <p class="hint">El nombre y origen del negocio se quedan guardados en este teléfono para el siguiente pedido; solo cambia el destino del cliente.</p>
@@ -733,9 +719,7 @@
             if (map) map.panTo([lat, lng], { animate: true });
             return;
           }
-          ++geocodeRequestIds[inputId]; if(forwardSearchTimers[inputId]){clearTimeout(forwardSearchTimers[inputId]);forwardSearchTimers[inputId]=null;}
-          hideAddressCandidates(inputId); manuallyEdited[inputId] = false;
-          setAddressStatus(inputId,'confirmed','Punto confirmado por GPS. Revisa que el pin corresponda al lugar correcto.');
+          manuallyEdited[inputId] = false;
           placePointOnMap(targetMode, lat, lng, { syncAddress: true, panToPoint: true });
           if (targetMode === 'pickup') {
             setMode('dropoff');
@@ -807,15 +791,11 @@
           return;
         }
         if(currentMode==='pickup') {
-          ++geocodeRequestIds.pickupRef; if(forwardSearchTimers.pickupRef){clearTimeout(forwardSearchTimers.pickupRef);forwardSearchTimers.pickupRef=null;}
-          hideAddressCandidates('pickupRef'); manuallyEdited.pickupRef = false;
-          setAddressStatus('pickupRef','confirmed','Punto confirmado al tocar el mapa. Revisa que el pin esté en el domicilio.');
+          manuallyEdited.pickupRef = false;
           placePointOnMap('pickup', lat, lng, { syncAddress: true, panToPoint: false });
           setMode('dropoff');
         } else {
-          ++geocodeRequestIds.dropoffRef; if(forwardSearchTimers.dropoffRef){clearTimeout(forwardSearchTimers.dropoffRef);forwardSearchTimers.dropoffRef=null;}
-          hideAddressCandidates('dropoffRef'); manuallyEdited.dropoffRef = false;
-          setAddressStatus('dropoffRef','confirmed','Punto confirmado al tocar el mapa. Revisa que el pin esté en el domicilio.');
+          manuallyEdited.dropoffRef = false;
           placePointOnMap('dropoff', lat, lng, { syncAddress: true, panToPoint: false });
         }
       });
@@ -859,101 +839,91 @@
       }
     }
 
-    function hideAddressCandidates(inputId) {
-      const box=document.getElementById(inputId==='pickupRef'?'pickupCandidates':'dropoffCandidates');
-      if(box){box.className='address-candidates';box.replaceChildren();}
-    }
-
-    function setAddressStatus(inputId,state,message) {
-      const el=document.getElementById(inputId==='pickupRef'?'pickupAddressStatus':'dropoffAddressStatus');
-      if(!el)return; el.className='address-status '+state; el.textContent=message;
-    }
-    function clearPointForAddressEdit(inputId) {
-      // Old marker stays visible for reference, but its coordinates are invalid for the edited address.
-      if(inputId==='pickupRef') pickupPoint=null; else dropoffPoint=null;
-      setAddressStatus(inputId,'pending','Dirección editada: ubicación pendiente. El pin anterior es solo referencia; toca el mapa, usa GPS o elige una sugerencia.');
-      updateQuote();
-    }
-    function searchAddressNow(inputId) {
-      if(forwardSearchTimers[inputId]) { clearTimeout(forwardSearchTimers[inputId]); forwardSearchTimers[inputId]=null; }
-      hideAddressCandidates(inputId);
-      setAddressStatus(inputId,'searching','Buscando coincidencias…');
-      geocodeTypedAddress(inputId,true);
-    }
-
-    function chooseAddressCandidate(inputId,candidate) {
-      const pointKind=inputId==='pickupRef'?'pickup':'dropoff';
-      const lat=Number(candidate.lat),lng=Number(candidate.lon);
-      if(!Number.isFinite(lat)||!Number.isFinite(lng)||!isPointInPolygon(lat,lng,TAMPICO_MADERO_POLYGON)) {
-        showAlert('La coincidencia seleccionada no está dentro del área de cobertura. Elige otra o marca el punto en el mapa.','warning');
-        return;
+    function extractCoordsFromText(rawText) {
+      if (!rawText) return null;
+      const text = String(rawText).trim();
+      const patterns = [
+        /@(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/,
+        /[?&](?:q|query|ll|sll|destination|daddr|center)=(-?\d{1,2}\.\d+),\s*(-?\d{1,3}\.\d+)/i,
+        /!3d(-?\d{1,2}\.\d+)!4d(-?\d{1,3}\.\d+)/,
+        /^\s*(-?\d{1,2}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/
+      ];
+      for (const re of patterns) {
+        const m = text.match(re);
+        if (m) {
+          const lat = Number(m[1]);
+          const lng = Number(m[2]);
+          if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+            return { lat, lng };
+          }
+        }
       }
-      hideAddressCandidates(inputId);
-      const input=document.getElementById(inputId);
-      if(input&&candidate.display_name) input.value=candidate.display_name;
-      manuallyEdited[inputId]=false;
-      placePointOnMap(pointKind,lat,lng,{syncAddress:false,panToPoint:true});
-      setAddressStatus(inputId,'confirmed','Ubicación seleccionada. Revisa visualmente que el pin corresponda al domicilio.');
-      if(inputId==='pickupRef') saveBusinessOriginProfile();
-      showAlert('Ubicación seleccionada. Revisa el pin en el mapa y confirma visualmente que sea el domicilio correcto.','ok');
+      return null;
     }
 
-    function showAddressCandidates(inputId,candidates) {
-      const box=document.getElementById(inputId==='pickupRef'?'pickupCandidates':'dropoffCandidates');
-      if(!box)return;
-      box.replaceChildren();
-      box.className='address-candidates show';
-      const heading=document.createElement('div');
-      heading.className='candidate-heading';
-      heading.textContent='Selecciona la coincidencia correcta para colocar el pin:';
-      box.appendChild(heading);
-      if(!candidates.length) {
-        const empty=document.createElement('div');empty.className='candidate-empty';
-        empty.textContent='No se encontraron coincidencias dentro del área de cobertura. Prueba agregar colonia, municipio o marca el punto directamente en el mapa.';
-        box.appendChild(empty);return;
+    function tryApplyPastedCoords(inputId) {
+      const input = document.getElementById(inputId);
+      if (!input) return false;
+      const coords = extractCoordsFromText(input.value);
+      if (!coords) return false;
+      const pointKind = inputId === 'pickupRef' ? 'pickup' : 'dropoff';
+      if (!isPointInPolygon(coords.lat, coords.lng, TAMPICO_MADERO_POLYGON)) {
+        showAlert('Las coordenadas o enlace pegados quedan fuera del área de cobertura. Marca un punto dentro del área azul.', 'warning');
+        return true;
       }
-      candidates.forEach(candidate=>{
-        const button=document.createElement('button');button.type='button';button.setAttribute('role','option');
-        button.textContent=candidate.display_name||'Coincidencia de dirección';
-        button.addEventListener('click',()=>chooseAddressCandidate(inputId,candidate));
-        box.appendChild(button);
-      });
+      if (forwardSearchTimers[inputId]) clearTimeout(forwardSearchTimers[inputId]);
+      geocodeRequestIds[inputId]++;
+      manuallyEdited[inputId] = false;
+      placePointOnMap(pointKind, coords.lat, coords.lng, { syncAddress: false, panToPoint: true });
+      if (inputId === 'pickupRef') saveBusinessOriginProfile();
+      showAlert(`Coordenadas detectadas (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}). Pin colocado en el mapa.`, 'ok');
+      return true;
     }
 
-    async function geocodeTypedAddress(inputId,manual=false) {
-      const input=document.getElementById(inputId);
-      const rawQuery=input.value.trim();
-      if(rawQuery.length<5||rawQuery.startsWith('Buscando dirección')||rawQuery.startsWith('Ubicación (')) { if(manual)setAddressStatus(inputId,'failed','Escribe una dirección más completa (calle y colonia) o marca el mapa.'); return; }
-      const requestId=++geocodeRequestIds[inputId];
-      setAddressStatus(inputId,'searching','Buscando coincidencias…');
-      const queryWithRegion=/tampico|madero|tamaulipas/i.test(rawQuery)?rawQuery:`${rawQuery}, Tampico, Tamaulipas, México`;
-      // Bounded viewbox prevents results outside the local search region; limit >1 avoids blindly accepting a single match.
-      const endpoint=`${GEOCODING_ENDPOINT}/search?format=jsonv2&limit=8&countrycodes=mx&viewbox=-97.93,22.35,-97.76,22.19&bounded=1&addressdetails=1&q=${encodeURIComponent(queryWithRegion)}`;
+    async function geocodeTypedAddress(inputId) {
+      if (tryApplyPastedCoords(inputId)) return;
+      const input = document.getElementById(inputId);
+      const rawQuery = input.value.trim();
+      if (rawQuery.length < 5 || rawQuery.startsWith('Buscando dirección') || rawQuery.startsWith('Ubicación (')) return;
+
+      const requestId = ++geocodeRequestIds[inputId];
+      const pointKind = inputId === 'pickupRef' ? 'pickup' : 'dropoff';
+      const queryWithRegion = /tampico|madero|tamaulipas/i.test(rawQuery)
+        ? rawQuery
+        : `${rawQuery}, Tampico, Tamaulipas, México`;
+
+      const endpoint = `${GEOCODING_ENDPOINT}/search?format=jsonv2&limit=1&countrycodes=mx&viewbox=-97.93,22.35,-97.76,22.19&q=${encodeURIComponent(queryWithRegion)}`;
+
       try {
-        const response=await fetch(endpoint,{headers:{'Accept-Language':'es'}});
-        if(!response.ok)throw new Error('Forward geocoding failed');
-        const results=await response.json();
-        if(requestId!==geocodeRequestIds[inputId])return;
-        const inCoverage=(Array.isArray(results)?results:[]).filter(r=>{
-          const lat=Number(r.lat),lng=Number(r.lon);return Number.isFinite(lat)&&Number.isFinite(lng)&&isPointInPolygon(lat,lng,TAMPICO_MADERO_POLYGON);
-        });
-        showAddressCandidates(inputId,inCoverage);
-        if(inCoverage.length)setAddressStatus(inputId,'searching',`Se encontraron ${inCoverage.length} coincidencias. Selecciona una o confirma el punto en el mapa.`);
-        else setAddressStatus(inputId,'failed','No se encontró coincidencia dentro de cobertura. Agrega colonia/municipio o marca el mapa.');
-        if(!inCoverage.length)showAlert('No se encontraron coincidencias dentro del área de cobertura. Agrega colonia/municipio o selecciona el punto en el mapa.','warning');
-        else showAlert('Selecciona la coincidencia correcta. No se colocará el pin hasta que elijas una opción.','warning');
-      } catch(err) {
-        if(requestId!==geocodeRequestIds[inputId])return;
-        hideAddressCandidates(inputId);
-        setAddressStatus(inputId,'failed','No se pudo buscar la dirección. Usa mapa o GPS para confirmar el punto.');
-        showAlert('No se pudo buscar esa dirección. Puedes marcar el punto directamente en el mapa.','warning');
+        const response = await fetch(endpoint, { headers: { 'Accept-Language': 'es' } });
+        if (!response.ok) throw new Error('Forward geocoding failed');
+        const results = await response.json();
+        if (requestId !== geocodeRequestIds[inputId]) return;
+
+        if (!Array.isArray(results) || !results.length) {
+          showAlert('No se encontró coincidencia en el mapa para esa dirección. Verifica o toca el punto directamente en el mapa.', 'warning');
+          return;
+        }
+
+        const lat = Number(results[0].lat);
+        const lng = Number(results[0].lon);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+        if (!isPointInPolygon(lat, lng, TAMPICO_MADERO_POLYGON)) {
+          showAlert('La dirección encontrada queda fuera del área de cobertura Tampico / Madero. Ajusta el pin o elige un punto dentro del área azul.', 'warning');
+          return;
+        }
+
+        placePointOnMap(pointKind, lat, lng, { syncAddress: false, panToPoint: true });
+      } catch (err) {
+        if (requestId !== geocodeRequestIds[inputId]) return;
+        showAlert('No se pudo ubicar automáticamente la dirección escrita. Puedes tocar el mapa para marcar el punto exacto.', 'warning');
       }
     }
 
     function scheduleTypedAddressGeocode(inputId, delayMs = 750) {
       if (forwardSearchTimers[inputId]) clearTimeout(forwardSearchTimers[inputId]);
       forwardSearchTimers[inputId] = setTimeout(() => {
-        forwardSearchTimers[inputId]=null;
         geocodeTypedAddress(inputId);
       }, delayMs);
     }
@@ -1167,7 +1137,6 @@
       routeRequestId++;
       Object.keys(geocodeRequestIds).forEach(key=>{
         geocodeRequestIds[key]++;
-        hideAddressCandidates(key);
         if (forwardSearchTimers[key]) clearTimeout(forwardSearchTimers[key]);
       });
       dropoffPoint=null; currentQuote=null;
@@ -1270,12 +1239,20 @@
         const el=document.getElementById(id);
         el.addEventListener("input",()=>{
           manuallyEdited[id]=true;
-          hideAddressCandidates(id);
-          clearPointForAddressEdit(id);
+          if(tryApplyPastedCoords(id)){
+            updateSendButtonState();
+            return;
+          }
+          if(id==='pickupRef') saveBusinessOriginProfile();
           updateSendButtonState();
           scheduleTypedAddressGeocode(id,750);
         });
-        el.addEventListener("change",()=>scheduleTypedAddressGeocode(id,0));
+        el.addEventListener("paste",()=>{
+          setTimeout(()=>{
+            if(tryApplyPastedCoords(id)) updateSendButtonState();
+          }, 0);
+        });
+        el.addEventListener("change",()=>geocodeTypedAddress(id));
       });
       setServiceType('Comida');setPaymentMethod('Efectivo');updateSendButtonState();
     }
